@@ -1,0 +1,1152 @@
+import 'package:flutter/material.dart';
+import '../models/models.dart';
+import '../services/chelle_engine.dart';
+import '../services/notification_service.dart';
+import '../state/app_controller.dart';
+import '../theme/app_theme.dart';
+import '../utils/jalali_utils.dart';
+
+/// ۱. پنجره شناور تنظیمات (باز شدن از چرخ‌دنده گوشه بالا)
+Future<void> showFloatingSettingsDialog(
+  BuildContext context,
+  AppController controller,
+) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    builder: (ctx) => _FloatingSettingsDialog(controller: controller),
+  );
+}
+
+class _FloatingSettingsDialog extends StatefulWidget {
+  final AppController controller;
+
+  const _FloatingSettingsDialog({required this.controller});
+
+  @override
+  State<_FloatingSettingsDialog> createState() =>
+      _FloatingSettingsDialogState();
+}
+
+class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        final s = widget.controller.settings;
+        final perms = widget.controller.permissionStatus;
+        final timeLabel = toPersianDigits(
+          '${s.notificationHour.toString().padLeft(2, '0')}:${s.notificationMinute.toString().padLeft(2, '0')}',
+        );
+
+        return Dialog(
+          backgroundColor: AppColors.background,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+            side: const BorderSide(color: AppColors.border),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.turquoiseSoft,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.tune_rounded,
+                          color: AppColors.turquoise,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'تنظیمات و پشتیبان‌گیری',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            Text(
+                              'یادآور شبانه، مجوزها و فایل بکاپ آفلاین',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const PersianOrnamentDivider(),
+                  const SizedBox(height: 16),
+
+                  // بخش اعلان شبانه
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.notifications_active_rounded,
+                              color: AppColors.gold,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'یادآور شبانه ثبت عادت‌ها',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            Switch(
+                              value: s.notificationEnabled,
+                              activeColor: AppColors.turquoise,
+                              onChanged: (v) async {
+                                await widget.controller
+                                    .updateNotificationSettings(
+                                  enabled: v,
+                                  hour: s.notificationHour,
+                                  minute: s.notificationMinute,
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () async {
+                            final picked = await showTimePicker(
+                              context: context,
+                              initialTime: TimeOfDay(
+                                hour: s.notificationHour,
+                                minute: s.notificationMinute,
+                              ),
+                            );
+                            if (picked != null) {
+                              await widget.controller.updateNotificationSettings(
+                                enabled: s.notificationEnabled,
+                                hour: picked.hour,
+                                minute: picked.minute,
+                              );
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceWarm.withValues(alpha: 0.65),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              children: [
+                                const Text(
+                                  'ساعت ارسال هر شب:',
+                                  style: TextStyle(fontSize: 13),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  timeLabel,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.turquoise,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.edit_rounded,
+                                  size: 16,
+                                  color: AppColors.turquoise,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              await NotificationService.instance
+                                  .showTestNotification();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('اعلان آزمایشی ارسال شد.'),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.send_rounded, size: 17),
+                            label: const Text('ارسال اعلان آزمایشی همین الان'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // بخش وضعیت دسترسی‌های اندروید
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'دسترسی‌های اجرای دقیق اعلان',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _PermissionStatusRow(
+                          title: 'مجوز نمایش اعلان',
+                          granted: perms.notificationGranted,
+                          onFix: () async {
+                            await NotificationService.instance
+                                .requestNotificationPermission();
+                            await widget.controller.refreshPermissions();
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        _PermissionStatusRow(
+                          title: 'آلارم دقیق (سر ساعت)',
+                          granted: perms.exactAlarmGranted,
+                          onFix: () async {
+                            await NotificationService.instance
+                                .requestExactAlarmPermission();
+                            await widget.controller.refreshPermissions();
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        _PermissionStatusRow(
+                          title: 'معافیت باتری (عدم توقف در پس‌زمینه)',
+                          granted: perms.batteryOptimizationIgnored,
+                          onFix: () async {
+                            await NotificationService.instance
+                                .requestIgnoreBatteryOptimizations();
+                            await widget.controller.refreshPermissions();
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: TextButton.icon(
+                            onPressed: () => NotificationService.instance
+                                .openSystemAppSettings(),
+                            icon: const Icon(Icons.settings_applications_rounded, size: 18),
+                            label: const Text('باز کردن صفحه تنظیمات برنامه در گوشی'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // بخش بکاپ و بازیابی JSON
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(
+                              Icons.cloud_off_rounded,
+                              color: AppColors.lapis,
+                              size: 20,
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'پشتیبان‌گیری آفلاین (فایل JSON)',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          s.lastBackupAt != null
+                              ? 'آخرین بکاپ ثبت‌شده: ${JalaliUtils.formatShort(s.lastBackupAt!.substring(0, 10))}'
+                              : 'هنوز بکاپ گرفته نشده است.',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: _busy
+                                    ? null
+                                    : () async {
+                                        setState(() => _busy = true);
+                                        try {
+                                          await widget.controller
+                                              .exportBackupAndShare();
+                                        } finally {
+                                          if (mounted) {
+                                            setState(() => _busy = false);
+                                          }
+                                        }
+                                      },
+                                icon: const Icon(Icons.upload_file_rounded,
+                                    size: 18),
+                                label: const Text('دریافت بکاپ'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _busy
+                                    ? null
+                                    : () async {
+                                        final confirmed =
+                                            await showDialog<bool>(
+                                          context: context,
+                                          builder: (c) => AlertDialog(
+                                            title: const Text('بازیابی بکاپ'),
+                                            content: const Text(
+                                              'با بارگذاری فایل بکاپ، داده‌های فعلی جایگزین اطلاعات داخل فایل می‌شوند. ادامه می‌دهید؟',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(c, false),
+                                                child: const Text('انصراف'),
+                                              ),
+                                              FilledButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(c, true),
+                                                child: const Text('بله، بازیابی کن'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (confirmed != true) return;
+                                        setState(() => _busy = true);
+                                        final res = await widget.controller
+                                            .pickAndRestoreBackup();
+                                        if (mounted) {
+                                          setState(() => _busy = false);
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(content: Text(res.message)),
+                                          );
+                                        }
+                                      },
+                                icon: const Icon(Icons.download_rounded,
+                                    size: 18),
+                                label: const Text('بارگذاری بکاپ'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PermissionStatusRow extends StatelessWidget {
+  final String title;
+  final bool granted;
+  final VoidCallback onFix;
+
+  const _PermissionStatusRow({
+    required this.title,
+    required this.granted,
+    required this.onFix,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(
+          granted ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
+          color: granted ? AppColors.smallBite : AppColors.specialBite,
+          size: 18,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+          ),
+        ),
+        if (granted)
+          const Text(
+            'فعال',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.smallBite,
+            ),
+          )
+        else
+          TextButton(
+            onPressed: onFix,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text(
+              'فعال‌سازی',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// ۲. پنجره راهنمای دسترسی اعلان در ابتدای ورود به برنامه
+Future<void> showPermissionGuideDialog(
+  BuildContext context,
+  AppController controller,
+) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    builder: (ctx) => _PermissionGuideDialog(controller: controller),
+  );
+}
+
+class _PermissionGuideDialog extends StatelessWidget {
+  final AppController controller;
+
+  const _PermissionGuideDialog({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final perms = controller.permissionStatus;
+        return Dialog(
+          backgroundColor: AppColors.background,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+            side: const BorderSide(color: AppColors.border),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.goldSoft,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.notifications_active_rounded,
+                          color: AppColors.gold,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'تنظیم دسترسی یادآور شبانه',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'برای اینکه اعلان یادآوری هر شب سر ساعت دقیق اجرا شود و سیستم گوشی آن را متوقف نکند، لطفاً دسترسی‌های زیر را فعال کنید:',
+                    style: TextStyle(fontSize: 13, height: 1.6),
+                  ),
+                  const SizedBox(height: 14),
+                  _StepInstructionCard(
+                    stepNumber: '۱',
+                    title: 'اجازه نمایش اعلان‌ها (Notifications)',
+                    description:
+                        'روی دکمه زیر بزنید و گزینه Allow / مجاز را انتخاب کنید.',
+                    granted: perms.notificationGranted,
+                    buttonLabel: 'دادن مجوز اعلان',
+                    onTap: () async {
+                      await NotificationService.instance
+                          .requestNotificationPermission();
+                      await controller.refreshPermissions();
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _StepInstructionCard(
+                    stepNumber: '۲',
+                    title: 'اجازه آلارم دقیق (Alarms & reminders)',
+                    description:
+                        'در صفحه تنظیماتی که باز می‌شود، کلید «Allow setting alarms and reminders» را روشن کنید تا یادآور دقیقاً سر ساعت ۲۲ زنگ بخورد.',
+                    granted: perms.exactAlarmGranted,
+                    buttonLabel: 'رفتن به تنظیمات آلارم دقیق',
+                    onTap: () async {
+                      await NotificationService.instance
+                          .requestExactAlarmPermission();
+                      await controller.refreshPermissions();
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _StepInstructionCard(
+                    stepNumber: '۳',
+                    title: 'حذف محدودیت باتری (اختیاری ولی بسیار مؤثر)',
+                    description:
+                        'در گوشی‌های شیائومی، سامسونگ و هوآوی برای بسته نشدن اعلان در شب، به برنامه اجازه دهید در پس‌زمینه فعال بماند.',
+                    granted: perms.batteryOptimizationIgnored,
+                    buttonLabel: 'تنظیم بهینه‌سازی باتری',
+                    onTap: () async {
+                      await NotificationService.instance
+                          .requestIgnoreBatteryOptimizations();
+                      await controller.refreshPermissions();
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => NotificationService.instance
+                              .openSystemAppSettings(),
+                          child: const Text('تنظیمات کامل برنامه'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () async {
+                            await controller.updateNotificationSettings(
+                              enabled: controller.settings.notificationEnabled,
+                              hour: controller.settings.notificationHour,
+                              minute: controller.settings.notificationMinute,
+                            );
+                            if (context.mounted) Navigator.of(context).pop();
+                          },
+                          child: Text(
+                            perms.isEssentialReady ? 'عالی، ادامه' : 'متوجه شدم',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StepInstructionCard extends StatelessWidget {
+  final String stepNumber;
+  final String title;
+  final String description;
+  final bool granted;
+  final String buttonLabel;
+  final VoidCallback onTap;
+
+  const _StepInstructionCard({
+    required this.stepNumber,
+    required this.title,
+    required this.description,
+    required this.granted,
+    required this.buttonLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: granted ? AppColors.smallBiteSoft : AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: granted
+              ? AppColors.smallBite.withValues(alpha: 0.4)
+              : AppColors.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 12,
+                backgroundColor:
+                    granted ? AppColors.smallBite : AppColors.turquoise,
+                child: granted
+                    ? const Icon(Icons.check, size: 14, color: Colors.white)
+                    : Text(
+                        stepNumber,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            description,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
+          if (!granted) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FilledButton.tonal(
+                onPressed: onTap,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.turquoiseSoft,
+                  foregroundColor: AppColors.turquoise,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
+                child: Text(
+                  buttonLabel,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// ۳. پنجره پرسش ریست شدن عادت پس از گذشتن از ساعت ۱۲ شب
+Future<void> showPendingResetDialog(
+  BuildContext context,
+  AppController controller,
+  PendingResetItem item,
+) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => _PendingResetDialog(
+      controller: controller,
+      item: item,
+    ),
+  );
+}
+
+class _PendingResetDialog extends StatefulWidget {
+  final AppController controller;
+  final PendingResetItem item;
+
+  const _PendingResetDialog({
+    required this.controller,
+    required this.item,
+  });
+
+  @override
+  State<_PendingResetDialog> createState() => _PendingResetDialogState();
+}
+
+class _PendingResetDialogState extends State<_PendingResetDialog> {
+  bool _retroMode = false;
+  late List<String> _remainingDates;
+
+  @override
+  void initState() {
+    super.initState();
+    _remainingDates = List<String>.from(widget.item.missingDates);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final formattedDates = _remainingDates
+        .map((d) => JalaliUtils.formatShort(d))
+        .join('، ');
+
+    final counts = ChelleEngine.countBitesInCycle(
+      widget.item.cycle.id!,
+      widget.controller.logs,
+    );
+    final specialRem =
+        (ChelleCycle.maxSpecialBites - counts.special).clamp(0, 3);
+    final emergencyRem =
+        (ChelleCycle.maxEmergencyBites - counts.emergency).clamp(0, 1);
+
+    return Dialog(
+      backgroundColor: AppColors.background,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.dangerSoft,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.nights_stay_rounded,
+                      color: AppColors.danger,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'وضعیت عادت ثبت نشده است',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        Text(
+                          widget.item.habit.title,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.turquoise,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Text(
+                  'ساعت ۱۲ شب گذشته و وضعیت عادت «${widget.item.habit.title}» برای تاریخ $formattedDates ثبت نشده است.\nآیا این عادت انجام نشده و می‌خواهید چله فقط برای همین عادت از روز اول ریست شود؟',
+                  style: const TextStyle(fontSize: 13, height: 1.65),
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (!_retroMode) ...[
+                FilledButton.icon(
+                  onPressed: () async {
+                    await widget.controller.resetCycleAsBroken(
+                      widget.item.cycle,
+                      breakDateKey: widget.item.missingDates.first,
+                    );
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.danger,
+                  ),
+                  icon: const Icon(Icons.restart_alt_rounded),
+                  label: const Text('بله، انجام نشده — ریست شود (شروع از روز ۱)'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => _retroMode = true),
+                  icon: const Icon(Icons.edit_calendar_rounded),
+                  label: const Text('نه، انجام داده بودم (ثبت وضعیت)'),
+                ),
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: () {
+                    if (widget.item.cycle.id != null) {
+                      widget.controller.snoozeResetPrompt(widget.item.cycle.id!);
+                    }
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('فعلاً بعداً یادآوری کن'),
+                ),
+              ] else ...[
+                Text(
+                  'ثبت وضعیت برای ${JalaliUtils.formatFull(_remainingDates.first)}:',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  toPersianDigits(
+                    'سهمیه باقی‌مانده در این چله: $specialRem ویژه • $emergencyRem اضطراری',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _RetroBiteButton(
+                  label: 'لقمه کوچک: ${widget.item.cycle.smallBite}',
+                  color: AppColors.smallBite,
+                  enabled: true,
+                  onTap: () => _logMissingDate(BiteType.small),
+                ),
+                const SizedBox(height: 8),
+                _RetroBiteButton(
+                  label: 'لقمه ویژه (${toPersianDigits(specialRem)} باقی‌مانده): ${widget.item.cycle.specialBite}',
+                  color: AppColors.specialBite,
+                  enabled: specialRem > 0,
+                  onTap: () => _logMissingDate(BiteType.special),
+                ),
+                const SizedBox(height: 8),
+                _RetroBiteButton(
+                  label: 'لقمه اضطراری (${toPersianDigits(emergencyRem)} باقی‌مانده): ${widget.item.cycle.emergencyBite}',
+                  color: AppColors.emergencyBite,
+                  enabled: emergencyRem > 0,
+                  onTap: () => _logMissingDate(BiteType.emergency),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => setState(() => _retroMode = false),
+                  child: const Text('بازگشت'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _logMissingDate(BiteType type) async {
+    final targetDate = _remainingDates.first;
+    final res = await widget.controller.recordBite(
+      cycle: widget.item.cycle,
+      dateKey: targetDate,
+      biteType: type,
+    );
+    if (!res.ok) {
+      if (mounted && res.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(res.error!)),
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      _remainingDates.removeAt(0);
+    });
+
+    if (_remainingDates.isEmpty && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+}
+
+class _RetroBiteButton extends StatelessWidget {
+  final String label;
+  final Color color;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _RetroBiteButton({
+    required this.label,
+    required this.color,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: enabled
+              ? color.withValues(alpha: 0.1)
+              : AppColors.surfaceWarm.withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: enabled ? color.withValues(alpha: 0.5) : AppColors.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: enabled ? color : AppColors.textMuted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ۴. پنجره تبریک اتمام چله + انتخاب/ارتقای لقمه‌ها برای چله بعدی
+Future<void> showNextChelleSetupDialog(
+  BuildContext context,
+  AppController controller,
+  PendingNextChelleItem item,
+) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => _NextChelleSetupDialog(
+      controller: controller,
+      item: item,
+    ),
+  );
+}
+
+class _NextChelleSetupDialog extends StatefulWidget {
+  final AppController controller;
+  final PendingNextChelleItem item;
+
+  const _NextChelleSetupDialog({
+    required this.controller,
+    required this.item,
+  });
+
+  @override
+  State<_NextChelleSetupDialog> createState() => _NextChelleSetupDialogState();
+}
+
+class _NextChelleSetupDialogState extends State<_NextChelleSetupDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _smallCtrl;
+  late final TextEditingController _specialCtrl;
+  late final TextEditingController _emergencyCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _smallCtrl = TextEditingController(text: widget.item.completedCycle.smallBite);
+    _specialCtrl =
+        TextEditingController(text: widget.item.completedCycle.specialBite);
+    _emergencyCtrl =
+        TextEditingController(text: widget.item.completedCycle.emergencyBite);
+  }
+
+  @override
+  void dispose() {
+    _smallCtrl.dispose();
+    _specialCtrl.dispose();
+    _emergencyCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nextCycleNum = widget.item.completedCycle.cycleNumber + 1;
+
+    return Dialog(
+      backgroundColor: AppColors.background,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: const BorderSide(color: AppColors.gold, width: 1.4),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.turquoise, AppColors.lapis],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.workspace_premium_rounded,
+                      color: AppColors.goldSoft,
+                      size: 38,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      toPersianDigits(
+                        'تبریک! چله ${widget.item.completedCycle.cycleNumber} کامل شد',
+                      ),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'عادت «${widget.item.habit.title}» با موفقیت به روز ۴۰ رسید.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.goldSoft,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                toPersianDigits('تنظیم لقمه‌های چله $nextCycleNum'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'برای چله بعدی این عادت می‌توانید لقمه‌ها را ارتقا دهید یا با همین لقمه‌ها ادامه دهید:',
+                style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _smallCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'لقمه کوچک چله بعدی',
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'مقدار را بنویسید' : null,
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _specialCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'لقمه ویژه چله بعدی (سقف ۳ بار)',
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'مقدار را بنویسید' : null,
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _emergencyCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'لقمه اضطراری چله بعدی (سقف ۱ بار)',
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'مقدار را بنویسید' : null,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () async {
+                  if (!_formKey.currentState!.validate()) return;
+                  if (widget.item.habit.id != null) {
+                    await widget.controller.startNewChelleForHabit(
+                      habitId: widget.item.habit.id!,
+                      smallBite: _smallCtrl.text.trim(),
+                      specialBite: _specialCtrl.text.trim(),
+                      emergencyBite: _emergencyCtrl.text.trim(),
+                    );
+                  }
+                  if (context.mounted) Navigator.of(context).pop();
+                },
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(toPersianDigits('شروع چله $nextCycleNum از امروز')),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () async {
+                  if (widget.item.habit.id != null) {
+                    await widget.controller
+                        .dismissNextChellePending(widget.item.habit.id!);
+                  }
+                  if (context.mounted) Navigator.of(context).pop();
+                },
+                child: const Text('فعلاً توقف (بعداً از جدول الف شروع می‌کنم)'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

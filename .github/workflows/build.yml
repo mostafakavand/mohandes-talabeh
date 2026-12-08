@@ -1,0 +1,63 @@
+name: Build Chelle Android APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Prepare Android Gradle wrapper & fallback launcher icons
+        run: |
+          flutter create --platforms=android --org ir.chelle.app --project-name chelle_habits /tmp/tpl
+          cp /tmp/tpl/android/gradlew android/gradlew
+          cp /tmp/tpl/android/gradlew.bat android/gradlew.bat
+          cp /tmp/tpl/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
+          chmod +x android/gradlew
+          for dir in /tmp/tpl/android/app/src/main/res/mipmap-*; do
+            base=$(basename "$dir")
+            if [ "$base" != "mipmap-anydpi-v26" ]; then
+              mkdir -p "android/app/src/main/res/$base"
+              cp -n "$dir"/* "android/app/src/main/res/$base/" || true
+            fi
+          done
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze
+
+      - name: Run unit tests
+        run: flutter test
+
+      - name: Build Release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chelle-habits-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30

@@ -1,0 +1,265 @@
+import 'package:flutter/material.dart';
+import '../models/models.dart';
+import '../theme/app_theme.dart';
+
+class HabitFormResult {
+  final String title;
+  final String category;
+  final String smallBite;
+  final String specialBite;
+  final String emergencyBite;
+  final bool activateImmediately;
+
+  const HabitFormResult({
+    required this.title,
+    required this.category,
+    required this.smallBite,
+    required this.specialBite,
+    required this.emergencyBite,
+    required this.activateImmediately,
+  });
+}
+
+Future<HabitFormResult?> showHabitFormSheet(
+  BuildContext context, {
+  Habit? existing,
+}) {
+  return showModalBottomSheet<HabitFormResult>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => _HabitFormSheet(existing: existing),
+  );
+}
+
+class _HabitFormSheet extends StatefulWidget {
+  final Habit? existing;
+
+  const _HabitFormSheet({this.existing});
+
+  @override
+  State<_HabitFormSheet> createState() => _HabitFormSheetState();
+}
+
+class _HabitFormSheetState extends State<_HabitFormSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _smallCtrl;
+  late final TextEditingController _specialCtrl;
+  late final TextEditingController _emergencyCtrl;
+  late String _category;
+  bool _activateNow = true;
+
+  static const _categories = ['معنوی', 'سلامت', 'علمی', 'اخلاقی', 'نظم و کار'];
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _titleCtrl = TextEditingController(text: e?.title ?? '');
+    _smallCtrl = TextEditingController(text: e?.smallBite ?? '');
+    _specialCtrl = TextEditingController(text: e?.specialBite ?? '');
+    _emergencyCtrl = TextEditingController(text: e?.emergencyBite ?? '');
+    _category = (e != null && _categories.contains(e.category))
+        ? e.category
+        : _categories.first;
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _smallCtrl.dispose();
+    _specialCtrl.dispose();
+    _emergencyCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final isEdit = widget.existing != null;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                isEdit ? 'ویرایش عادت جدول الف' : 'افزودن عادت به جدول الف',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'برای هر عادت، سه سطح «لقمه کوچک»، «ویژه» و «اضطراری» تعیین کنید.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'عنوان عادت',
+                  hintText: 'مثلاً: تلاوت قرآن، پیاده‌روی، مطالعه روزانه',
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'عنوان عادت را بنویسید' : null,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'دسته‌بندی',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _categories.map((cat) {
+                  final selected = _category == cat;
+                  return ChoiceChip(
+                    label: Text(cat),
+                    selected: selected,
+                    onSelected: (_) => setState(() => _category = cat),
+                    selectedColor: AppColors.turquoiseSoft,
+                    backgroundColor: AppColors.surface,
+                    side: BorderSide(
+                      color: selected ? AppColors.turquoise : AppColors.border,
+                    ),
+                    labelStyle: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: 12,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected
+                          ? AppColors.turquoise
+                          : AppColors.textSecondary,
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+              _BiteInputField(
+                controller: _smallCtrl,
+                label: 'لقمه کوچک (اصل روزانه)',
+                hint: 'مثلاً: خواندن ۵ صفحه کتاب / ۲۰ دقیقه پیاده‌روی',
+                color: AppColors.smallBite,
+                icon: Icons.check_circle_outline_rounded,
+              ),
+              const SizedBox(height: 12),
+              _BiteInputField(
+                controller: _specialCtrl,
+                label: 'لقمه ویژه (حداکثر ۳ بار در چله)',
+                hint: 'مثلاً: خواندن ۲ صفحه / ۱۰ دقیقه پیاده‌روی',
+                color: AppColors.specialBite,
+                icon: Icons.auto_awesome_outlined,
+              ),
+              const SizedBox(height: 12),
+              _BiteInputField(
+                controller: _emergencyCtrl,
+                label: 'لقمه اضطراری (حداکثر ۱ بار در چله)',
+                hint: 'مثلاً: خواندن ۱ پاراگراف / ۵ دقیقه نرمش در خانه',
+                color: AppColors.emergencyBite,
+                icon: Icons.bolt_rounded,
+              ),
+              if (!isEdit) ...[
+                const SizedBox(height: 12),
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: SwitchListTile(
+                    title: const Text(
+                      'شروع چله از همین امروز',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'اگر غیرفعال باشد، فقط در جدول الف ذخیره می‌شود.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    activeColor: AppColors.turquoise,
+                    value: _activateNow,
+                    onChanged: (v) => setState(() => _activateNow = v),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () {
+                  if (!_formKey.currentState!.validate()) return;
+                  Navigator.of(context).pop(HabitFormResult(
+                    title: _titleCtrl.text.trim(),
+                    category: _category,
+                    smallBite: _smallCtrl.text.trim(),
+                    specialBite: _specialCtrl.text.trim(),
+                    emergencyBite: _emergencyCtrl.text.trim(),
+                    activateImmediately: _activateNow,
+                  ));
+                },
+                child: Text(isEdit ? 'ذخیره تغییرات' : 'ثبت در جدول الف'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BiteInputField extends StatelessWidget {
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+  final Color color;
+  final IconData icon;
+
+  const _BiteInputField({
+    required this.controller,
+    required this.label,
+    required this.hint,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: controller,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixIcon: Icon(icon, color: color, size: 20),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: color.withValues(alpha: 0.35)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: color, width: 1.6),
+        ),
+      ),
+      validator: (v) =>
+          (v == null || v.trim().isEmpty) ? 'این مورد را وارد کنید' : null,
+    );
+  }
+}
