@@ -201,7 +201,7 @@ class _InteractiveCoachTourOverlayState
       if (!mounted) return;
 
       final ctx = _step.targetKey.currentContext;
-      if (ctx != null) {
+      if (ctx != null && ctx.mounted) {
         try {
           await Scrollable.ensureVisible(
             ctx,
@@ -272,6 +272,19 @@ class _InteractiveCoachTourOverlayState
     final showTooltipBelow =
         rect == null ? true : (rect.center.dy < size.height * 0.52);
 
+    final double? tooltipTop;
+    final double? tooltipBottom;
+    if (rect == null) {
+      tooltipTop = size.height * 0.25;
+      tooltipBottom = null;
+    } else if (showTooltipBelow) {
+      tooltipTop = (rect.bottom + 18).clamp(40.0, size.height - 250);
+      tooltipBottom = null;
+    } else {
+      tooltipTop = null;
+      tooltipBottom = (size.height - rect.top + 18).clamp(40.0, size.height - 250);
+    }
+
     return Material(
       type: MaterialType.transparency,
       child: Stack(
@@ -307,12 +320,8 @@ class _InteractiveCoachTourOverlayState
           Positioned(
             left: 16,
             right: 16,
-            top: showTooltipBelow && rect != null
-                ? (rect.bottom + 18).clamp(40.0, size.height - 250)
-                : (rect == null ? size.height * 0.25 : null),
-            bottom: !showTooltipBelow && rect != null
-                ? (size.height - rect.top + 18).clamp(40.0, size.height - 250)
-                : null,
+            top: tooltipTop,
+            bottom: tooltipBottom,
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
               child: Container(

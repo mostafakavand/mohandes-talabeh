@@ -47,7 +47,7 @@ class StatsTab extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
       children: [
         GridView.count(
-          key: widget.overviewKey,
+          key: overviewKey,
           crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -83,7 +83,7 @@ class StatsTab extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Column(
-          key: widget.chartsKey,
+          key: chartsKey,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             BiteDistributionChart(
