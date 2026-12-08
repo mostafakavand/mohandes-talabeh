@@ -50,7 +50,7 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
   late String _category;
   bool _activateNow = true;
 
-  static const _categories = ['معنوی', 'سلامت', 'علمی', 'اخلاقی', 'نظم و کار'];
+  static const _categories = AppConstants.tableACategories;
 
   @override
   void initState() {
@@ -164,7 +164,7 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
               const SizedBox(height: 12),
               _BiteInputField(
                 controller: _specialCtrl,
-                label: 'لقمه ویژه (حداکثر ۳ بار در چله)',
+                label: 'لقمه ویژه (حداکثر ۷ بار در چله)',
                 hint: 'مثلاً: خواندن ۲ صفحه / ۱۰ دقیقه پیاده‌روی',
                 color: AppColors.specialBite,
                 icon: Icons.auto_awesome_outlined,

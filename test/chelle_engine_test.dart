@@ -52,37 +52,22 @@ void main() {
       createdAt: '2026-03-21T00:00:00Z',
     );
 
-    test('enforces max 3 special and max 1 emergency bite per habit cycle', () {
+    test('enforces max 7 special and max 1 emergency bite per habit cycle', () {
       final logs = [
+        for (var i = 1; i <= 7; i++)
+          HabitLog(
+            id: i,
+            habitId: 1,
+            cycleId: 10,
+            dateKey: JalaliUtils.addDays('2026-03-21', i - 1),
+            biteType: BiteType.special,
+            updatedAt: '',
+          ),
         const HabitLog(
-          id: 1,
+          id: 8,
           habitId: 1,
           cycleId: 10,
-          dateKey: '2026-03-21',
-          biteType: BiteType.special,
-          updatedAt: '',
-        ),
-        const HabitLog(
-          id: 2,
-          habitId: 1,
-          cycleId: 10,
-          dateKey: '2026-03-22',
-          biteType: BiteType.special,
-          updatedAt: '',
-        ),
-        const HabitLog(
-          id: 3,
-          habitId: 1,
-          cycleId: 10,
-          dateKey: '2026-03-23',
-          biteType: BiteType.special,
-          updatedAt: '',
-        ),
-        const HabitLog(
-          id: 4,
-          habitId: 1,
-          cycleId: 10,
-          dateKey: '2026-03-24',
+          dateKey: '2026-03-28',
           biteType: BiteType.emergency,
           updatedAt: '',
         ),
@@ -91,7 +76,7 @@ void main() {
       expect(
         ChelleEngine.validateBiteQuota(
           cycleId: 10,
-          dateKey: '2026-03-25',
+          dateKey: '2026-03-29',
           newBite: BiteType.special,
           allLogs: logs,
         ),
@@ -100,7 +85,7 @@ void main() {
       expect(
         ChelleEngine.validateBiteQuota(
           cycleId: 10,
-          dateKey: '2026-03-25',
+          dateKey: '2026-03-29',
           newBite: BiteType.emergency,
           allLogs: logs,
         ),
@@ -109,9 +94,19 @@ void main() {
       expect(
         ChelleEngine.validateBiteQuota(
           cycleId: 10,
-          dateKey: '2026-03-25',
+          dateKey: '2026-03-29',
           newBite: BiteType.small,
           allLogs: logs,
+        ),
+        isNull,
+      );
+      // Up to 7 special bites is valid when fewer than 7 are used
+      expect(
+        ChelleEngine.validateBiteQuota(
+          cycleId: 10,
+          dateKey: '2026-03-29',
+          newBite: BiteType.special,
+          allLogs: logs.sublist(0, 6),
         ),
         isNull,
       );
@@ -119,12 +114,18 @@ void main() {
       expect(
         ChelleEngine.validateBiteQuota(
           cycleId: 20,
-          dateKey: '2026-03-25',
+          dateKey: '2026-03-29',
           newBite: BiteType.special,
           allLogs: logs,
         ),
         isNull,
       );
+    });
+
+    test('contains required Table A categories, motivation items, and satan tactics', () {
+      expect(AppConstants.tableACategories.length, 10);
+      expect(AppConstants.motivationItems.length, 16);
+      expect(AppConstants.satanTactics.length, 9);
     });
 
     test('detects unlogged yesterday independently per habit', () {

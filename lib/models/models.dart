@@ -170,7 +170,7 @@ class Habit {
 
 class ChelleCycle {
   static const int totalDays = 40;
-  static const int maxSpecialBites = 3;
+  static const int maxSpecialBites = 7;
   static const int maxEmergencyBites = 1;
 
   final int? id;
@@ -411,4 +411,175 @@ class PendingNextChelleItem {
     required this.habit,
     required this.completedCycle,
   });
+}
+
+class CycleAnalysis {
+  final int? id;
+  final int habitId;
+  final int cycleId;
+  final int milestoneDay; // 10, 20, or 30
+  final String strengths;
+  final String weaknesses;
+  final String createdAt;
+
+  const CycleAnalysis({
+    this.id,
+    required this.habitId,
+    required this.cycleId,
+    required this.milestoneDay,
+    required this.strengths,
+    required this.weaknesses,
+    required this.createdAt,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'habit_id': habitId,
+        'cycle_id': cycleId,
+        'milestone_day': milestoneDay,
+        'strengths': strengths,
+        'weaknesses': weaknesses,
+        'created_at': createdAt,
+      };
+
+  factory CycleAnalysis.fromMap(Map<String, dynamic> map) => CycleAnalysis(
+        id: map['id'] as int?,
+        habitId: map['habit_id'] as int,
+        cycleId: map['cycle_id'] as int,
+        milestoneDay: map['milestone_day'] as int,
+        strengths: (map['strengths'] as String?) ?? '',
+        weaknesses: (map['weaknesses'] as String?) ?? '',
+        createdAt: map['created_at'] as String,
+      );
+}
+
+class MotivationLog {
+  final int? id;
+  final String dateKey;
+  final String itemTitle;
+  final String checkedAt;
+
+  const MotivationLog({
+    this.id,
+    required this.dateKey,
+    required this.itemTitle,
+    required this.checkedAt,
+  });
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'date_key': dateKey,
+        'item_title': itemTitle,
+        'checked_at': checkedAt,
+      };
+
+  factory MotivationLog.fromMap(Map<String, dynamic> map) => MotivationLog(
+        id: map['id'] as int?,
+        dateKey: map['date_key'] as String,
+        itemTitle: map['item_title'] as String,
+        checkedAt: map['checked_at'] as String,
+      );
+}
+
+class SatanTacticEntry {
+  final int? id;
+  final int habitId;
+  final String tacticName;
+  final String solutionText;
+  final String dateKey;
+  final String createdAt;
+
+  const SatanTacticEntry({
+    this.id,
+    required this.habitId,
+    required this.tacticName,
+    required this.solutionText,
+    required this.dateKey,
+    required this.createdAt,
+  });
+
+  SatanTacticEntry copyWith({
+    int? id,
+    int? habitId,
+    String? tacticName,
+    String? solutionText,
+    String? dateKey,
+    String? createdAt,
+  }) {
+    return SatanTacticEntry(
+      id: id ?? this.id,
+      habitId: habitId ?? this.habitId,
+      tacticName: tacticName ?? this.tacticName,
+      solutionText: solutionText ?? this.solutionText,
+      dateKey: dateKey ?? this.dateKey,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'habit_id': habitId,
+        'tactic_name': tacticName,
+        'solution_text': solutionText,
+        'date_key': dateKey,
+        'created_at': createdAt,
+      };
+
+  factory SatanTacticEntry.fromMap(Map<String, dynamic> map) =>
+      SatanTacticEntry(
+        id: map['id'] as int?,
+        habitId: map['habit_id'] as int,
+        tacticName: map['tactic_name'] as String,
+        solutionText: map['solution_text'] as String,
+        dateKey: map['date_key'] as String,
+        createdAt: map['created_at'] as String,
+      );
+}
+
+class AppConstants {
+  AppConstants._();
+
+  static const List<String> tableACategories = [
+    'واجب',
+    'حرام',
+    'مستحب',
+    'مکروه',
+    'اخلاق',
+    'سلامتی',
+    'شغلی',
+    'تفریحی',
+    'خانواده',
+    'علمی',
+  ];
+
+  static const List<String> motivationItems = [
+    'یادآوری انگیزه',
+    'تفکر',
+    'کتاب',
+    'کلاس',
+    'کلاس اخلاق و موعظه',
+    'سخنرانی',
+    'آیات قرآن',
+    'احادیث',
+    'دعا',
+    'توسل',
+    'ارتباط با امام زمان(عج)',
+    'اشک بر امام حسین(ع)',
+    'تلقین مثبت',
+    'ارتباط با افراد موفق',
+    'همیار',
+    'کمک به دیگران',
+  ];
+
+  static const List<String> satanTactics = [
+    'گام به گام',
+    'تسویف',
+    'فراموشی',
+    'عجله در گناه',
+    'دوری از جبهه حق',
+    'حمله از جلو(ترس)',
+    'حمله از عقب(ناامیدی)',
+    'حمله از راست(عبادت)',
+    'حمله از چپ(تسویل)',
+  ];
 }

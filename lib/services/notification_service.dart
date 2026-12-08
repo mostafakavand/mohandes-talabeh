@@ -6,6 +6,9 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import '../models/models.dart';
+import '../theme/app_theme.dart';
+import '../utils/jalali_utils.dart';
 
 class NotificationPermissionStatus {
   final bool notificationGranted;
@@ -29,6 +32,9 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   static const int dailyReminderId = 1040;
+  static const int consecutiveFailureMotivationId = 1098;
+  static const int inactivityMotivationId = 1099;
+  static const int milestoneIdBase = 200000;
   static const String channelId = 'mohandes_talabeh_daily_v1';
   static const String channelName = 'یادآور شبانه مهندس طلبه';
   static const String channelDesc =
@@ -191,23 +197,202 @@ class NotificationService {
           ]
         : [AndroidScheduleMode.inexactAllowWhileIdle];
 
+    await _zonedScheduleWithFallback(
+      id: dailyReminderId,
+      title: 'یادآور مهندس طلبه | ثبت عادت‌های امشب',
+      body: 'قبل از پایان شب وضعیت عادت‌های امروزت رو ثبت کن 🌙',
+      scheduled: scheduled,
+      details: details,
+      modes: modes,
+      matchDateTimeComponents: DateTimeComponents.time,
+    );
+  }
+
+  Future<void> _zonedScheduleWithFallback({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduled,
+    required NotificationDetails details,
+    required List<AndroidScheduleMode> modes,
+    DateTimeComponents? matchDateTimeComponents,
+  }) async {
     for (final mode in modes) {
       try {
         await _plugin.zonedSchedule(
-          dailyReminderId,
-          'یادآور مهندس طلبه | ثبت عادت‌های امشب',
-          'قبل از پایان شب وضعیت عادت‌های امروزت رو ثبت کن 🌙',
+          id,
+          title,
+          body,
           scheduled,
           details,
           androidScheduleMode: mode,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
-          matchDateTimeComponents: DateTimeComponents.time,
+          matchDateTimeComponents: matchDateTimeComponents,
         );
         return;
       } catch (e) {
         debugPrint('zonedSchedule failed with $mode: $e');
       }
+    }
+  }
+
+  /// زمان‌بندی اعلان تحلیل روز ۱۰، ۲۰ و ۳۰ چله برای هر عادت فعال
+  Future<void> scheduleMilestoneNotifications(
+    List<HabitCycleProgress> activeList,
+  ) async {
+    await init();
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final req in pending) {
+      if (req.id >= milestoneIdBase) {
+        await _plugin.cancel(req.id);
+      }
+    }
+
+    final perms = await checkPermissions();
+    if (!perms.notificationGranted) return;
+
+    final now = tz.TZDateTime.now(tz.local);
+    final modes = perms.exactAlarmGranted
+        ? [
+            AndroidScheduleMode.alarmClock,
+            AndroidScheduleMode.exactAllowWhileIdle,
+            AndroidScheduleMode.inexactAllowWhileIdle,
+          ]
+        : [AndroidScheduleMode.inexactAllowWhileIdle];
+
+    for (final item in activeList) {
+      final cycleId = item.cycle.id;
+      if (cycleId == null) continue;
+
+      for (final milestone in const [10, 20, 30]) {
+        final targetKey =
+            JalaliUtils.addDays(item.cycle.startDate, milestone - 1);
+        final dt = JalaliUtils.parseDateKey(targetKey);
+        final scheduled = tz.TZDateTime(
+          tz.local,
+          dt.year,
+          dt.month,
+          dt.day,
+          19,
+          30,
+        );
+        if (!scheduled.isAfter(now)) continue;
+
+        final notifId = milestoneIdBase + cycleId * 10 + (milestone ~/ 10);
+        final milestoneFa = toPersianDigits(milestone);
+        final details = NotificationDetails(
+          android: AndroidNotificationDetails(
+            channelId,
+            channelName,
+            channelDescription: channelDesc,
+            icon: 'ic_stat_chelle',
+            color: const Color(0xFF0D7377),
+            importance: Importance.max,
+            priority: Priority.high,
+            playSound: true,
+            enableVibration: true,
+            styleInformation: BigTextStyleInformation(
+              'امروز روز $milestoneFaام چله عادت «${item.habit.title}» است؛ نقاط ضعف و قوت خودت را در روزهای سپری‌شده بررسی و ثبت کن.',
+            ),
+          ),
+        );
+
+        await _zonedScheduleWithFallback(
+          id: notifId,
+          title: 'تحلیل روز $milestoneFaام چله | ${item.habit.title}',
+          body: 'نقاط ضعف و قوت روزهای گذشته عادت «${item.habit.title}» رو بررسی کن',
+          scheduled: scheduled,
+          details: details,
+          modes: modes,
+        );
+      }
+    }
+  }
+
+  /// زمان‌بندی یادآور انگیزه در صورت سر نزدن چند روزه کاربر به برنامه
+  Future<void> scheduleInactivityMotivationReminder({
+    required bool hasActiveHabits,
+  }) async {
+    await init();
+    await _plugin.cancel(inactivityMotivationId);
+    if (!hasActiveHabits) return;
+
+    final perms = await checkPermissions();
+    if (!perms.notificationGranted) return;
+
+    final now = tz.TZDateTime.now(tz.local);
+    final futureDay = now.add(const Duration(days: 3));
+    final scheduled = tz.TZDateTime(
+      tz.local,
+      futureDay.year,
+      futureDay.month,
+      futureDay.day,
+      20,
+      0,
+    );
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: channelDesc,
+        icon: 'ic_stat_chelle',
+        color: Color(0xFFC8963E),
+        importance: Importance.max,
+        priority: Priority.high,
+        playSound: true,
+        enableVibration: true,
+      ),
+    );
+
+    final modes = perms.exactAlarmGranted
+        ? [
+            AndroidScheduleMode.alarmClock,
+            AndroidScheduleMode.exactAllowWhileIdle,
+            AndroidScheduleMode.inexactAllowWhileIdle,
+          ]
+        : [AndroidScheduleMode.inexactAllowWhileIdle];
+
+    await _zonedScheduleWithFallback(
+      id: inactivityMotivationId,
+      title: 'مهندس طلبه | وقت تجدید انگیزه',
+      body: 'از انجام عادت هات عقب موندی؟ چک لیست انگیزه رو یه نگاهی بنداز',
+      scheduled: scheduled,
+      details: details,
+      modes: modes,
+    );
+  }
+
+  /// ارسال اعلان چک‌لیست انگیزه پس از شکست‌های پی‌درپی
+  Future<void> showConsecutiveFailureMotivationNotification() async {
+    await init();
+    final perms = await checkPermissions();
+    if (!perms.notificationGranted) return;
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: channelDesc,
+        icon: 'ic_stat_chelle',
+        color: Color(0xFFC8963E),
+        importance: Importance.max,
+        priority: Priority.high,
+        playSound: true,
+        enableVibration: true,
+      ),
+    );
+
+    try {
+      await _plugin.show(
+        consecutiveFailureMotivationId,
+        'مهندس طلبه | وقت تجدید انگیزه',
+        'از انجام عادت هات عقب موندی؟ چک لیست انگیزه رو یه نگاهی بنداز',
+        details,
+      );
+    } catch (e) {
+      debugPrint('showConsecutiveFailureMotivationNotification error: $e');
     }
   }
 

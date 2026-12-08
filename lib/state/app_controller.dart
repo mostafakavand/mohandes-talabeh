@@ -20,8 +20,12 @@ class AppController extends ChangeNotifier {
   List<Habit> habits = [];
   List<ChelleCycle> cycles = [];
   List<HabitLog> logs = [];
+  List<CycleAnalysis> analyses = [];
+  List<MotivationLog> motivationLogs = [];
+  List<SatanTacticEntry> satanTactics = [];
   Set<int> pendingNextChelleHabitIds = {};
   AppSettings settings = const AppSettings();
+  bool consecutiveFailureMotivationBanner = false;
   NotificationPermissionStatus permissionStatus =
       const NotificationPermissionStatus(
     notificationGranted: true,
@@ -41,12 +45,7 @@ class AppController extends ChangeNotifier {
     await _notifications.init();
     await _reloadData();
     await refreshPermissions();
-
-    await _notifications.scheduleDailyReminder(
-      enabled: settings.notificationEnabled,
-      hour: settings.notificationHour,
-      minute: settings.notificationMinute,
-    );
+    await rescheduleNotifications();
 
     isLoading = false;
     notifyListeners();
@@ -56,6 +55,9 @@ class AppController extends ChangeNotifier {
     habits = await _db.getHabits();
     cycles = await _db.getCycles();
     logs = await _db.getLogs();
+    analyses = await _db.getAnalyses();
+    motivationLogs = await _db.getMotivationLogs();
+    satanTactics = await _db.getSatanTactics();
     pendingNextChelleHabitIds = await _db.getPendingNextChelleHabitIds();
     settings = await _db.getSettings();
   }
@@ -66,10 +68,15 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> rescheduleNotifications() async {
+    final active = activeProgressList;
     await _notifications.scheduleDailyReminder(
       enabled: settings.notificationEnabled,
       hour: settings.notificationHour,
       minute: settings.notificationMinute,
+    );
+    await _notifications.scheduleMilestoneNotifications(active);
+    await _notifications.scheduleInactivityMotivationReminder(
+      hasActiveHabits: active.isNotEmpty,
     );
   }
 
@@ -200,12 +207,14 @@ class AppController extends ChangeNotifier {
       ));
     }
     await _reloadData();
+    await rescheduleNotifications();
     notifyListeners();
   }
 
   Future<void> deleteHabitFromTableA(int habitId) async {
     await _db.deleteHabit(habitId);
     await _reloadData();
+    await rescheduleNotifications();
     notifyListeners();
   }
 
@@ -249,12 +258,14 @@ class AppController extends ChangeNotifier {
     ));
 
     await _reloadData();
+    await rescheduleNotifications();
     notifyListeners();
   }
 
   Future<void> dismissNextChellePending(int habitId) async {
     await _db.setHabitNextChellePending(habitId, false);
     await _reloadData();
+    await rescheduleNotifications();
     notifyListeners();
   }
 
@@ -328,6 +339,7 @@ class AppController extends ChangeNotifier {
       justCompleted = doneCycle;
     }
 
+    await rescheduleNotifications();
     notifyListeners();
     return (ok: true, error: null, completedCycle: justCompleted);
   }
@@ -337,6 +349,7 @@ class AppController extends ChangeNotifier {
     if (cycle.id == null) return;
     await _db.deleteLog(cycle.id!, dateKey);
     await _reloadData();
+    await rescheduleNotifications();
     notifyListeners();
   }
 
@@ -367,6 +380,112 @@ class AppController extends ChangeNotifier {
 
     _snoozedResetCycleIds.remove(cycle.id);
     await _reloadData();
+    await rescheduleNotifications();
+
+    // تشخیص شکست‌های پی‌درپی برای یادآوری چک‌لیست انگیزه
+    final recentCutoff = JalaliUtils.addDays(todayKey, -7);
+    final recentBrokenCount = cycles
+        .where((c) =>
+            c.status == CycleStatus.broken &&
+            (c.endDate ?? '').compareTo(recentCutoff) >= 0)
+        .length;
+    if (cycle.attemptNumber >= 2 || recentBrokenCount >= 2) {
+      consecutiveFailureMotivationBanner = true;
+      await _notifications.showConsecutiveFailureMotivationNotification();
+    }
+
+    notifyListeners();
+  }
+
+  void dismissMotivationBanner() {
+    consecutiveFailureMotivationBanner = false;
+    notifyListeners();
+  }
+
+  // -------------------- تحلیل روزهای ۱۰، ۲۰ و ۳۰ --------------------
+
+  int? pendingMilestoneForProgress(HabitCycleProgress progress) {
+    final cycleId = progress.cycle.id;
+    if (cycleId == null) return null;
+    for (final m in const [30, 20, 10]) {
+      if (progress.currentDayNumber >= m) {
+        final exists = analyses.any(
+          (a) => a.cycleId == cycleId && a.milestoneDay == m,
+        );
+        if (!exists) return m;
+      }
+    }
+    return null;
+  }
+
+  Future<void> saveCycleAnalysis({
+    required int habitId,
+    required int cycleId,
+    required int milestoneDay,
+    required String strengths,
+    required String weaknesses,
+  }) async {
+    await _db.upsertAnalysis(CycleAnalysis(
+      habitId: habitId,
+      cycleId: cycleId,
+      milestoneDay: milestoneDay,
+      strengths: strengths.trim(),
+      weaknesses: weaknesses.trim(),
+      createdAt: DateTime.now().toIso8601String(),
+    ));
+    await _reloadData();
+    await rescheduleNotifications();
+    notifyListeners();
+  }
+
+  // -------------------- چک لیست انگیزه --------------------
+
+  bool isMotivationCheckedToday(String itemTitle) {
+    return motivationLogs.any(
+      (l) => l.dateKey == todayKey && l.itemTitle == itemTitle,
+    );
+  }
+
+  Future<void> toggleMotivationItemToday(String itemTitle, bool checked) async {
+    await _db.toggleMotivationItem(
+      dateKey: todayKey,
+      itemTitle: itemTitle,
+      checked: checked,
+    );
+    await _reloadData();
+    notifyListeners();
+  }
+
+  // -------------------- تاکتیک‌های شیطان --------------------
+
+  Future<void> addSatanTactic({
+    required int habitId,
+    required String tacticName,
+    required String solutionText,
+  }) async {
+    await _db.insertSatanTactic(SatanTacticEntry(
+      habitId: habitId,
+      tacticName: tacticName,
+      solutionText: solutionText.trim(),
+      dateKey: todayKey,
+      createdAt: DateTime.now().toIso8601String(),
+    ));
+    await _reloadData();
+    await rescheduleNotifications();
+    notifyListeners();
+  }
+
+  Future<void> updateSatanTactic(SatanTacticEntry entry) async {
+    await _db.updateSatanTactic(entry);
+    await _reloadData();
+    await rescheduleNotifications();
+    notifyListeners();
+  }
+
+  Future<void> deleteSatanTactic(int id) async {
+    await _db.deleteSatanTactic(id);
+    await _reloadData();
+    await rescheduleNotifications();
     notifyListeners();
   }
 
@@ -441,11 +560,7 @@ class AppController extends ChangeNotifier {
       await _db.importBackupJson(content);
       _snoozedResetCycleIds.clear();
       await _reloadData();
-      await _notifications.scheduleDailyReminder(
-        enabled: settings.notificationEnabled,
-        hour: settings.notificationHour,
-        minute: settings.notificationMinute,
-      );
+      await rescheduleNotifications();
       notifyListeners();
       return (ok: true, message: 'پشتیبان با موفقیت بازیابی شد.');
     } catch (e) {

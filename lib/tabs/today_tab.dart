@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
+import '../screens/motivation_checklist_screen.dart';
 import '../services/chelle_engine.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/jalali_utils.dart';
+import '../utils/list_ext.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/habit_form_sheet.dart';
 import '../widgets/modals.dart';
@@ -243,6 +245,70 @@ class _TodayTabState extends State<TodayTab> {
           ),
         ),
 
+        // پیشنهاد چک‌لیست انگیزه پس از شکست‌های پی‌درپی
+        if (controller.consecutiveFailureMotivationBanner) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.goldSoft,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.gold),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.local_fire_department_rounded,
+                      color: AppColors.gold,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'از انجام عادت هات عقب موندی؟ چک لیست انگیزه رو یه نگاهی بنداز',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: controller.dismissMotivationBanner,
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FilledButton.tonal(
+                    onPressed: () {
+                      controller.dismissMotivationBanner();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => MotivationChecklistScreen(
+                            controller: controller,
+                          ),
+                        ),
+                      );
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.gold,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('باز کردن چک لیست انگیزه'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
         // اعلان عادت‌هایی که چله ۴۰ روزه‌شان کامل شده و منتظر تنظیم چله بعدی هستند
         if (pendingNext.isNotEmpty) ...[
           const SizedBox(height: 14),
@@ -320,8 +386,8 @@ class _TodayTabState extends State<TodayTab> {
               entry.cycle.id!,
               controller.logs,
             );
-            final specialRem =
-                (ChelleCycle.maxSpecialBites - counts.special).clamp(0, 3);
+            final specialRem = (ChelleCycle.maxSpecialBites - counts.special)
+                .clamp(0, ChelleCycle.maxSpecialBites);
             final emergencyRem =
                 (ChelleCycle.maxEmergencyBites - counts.emergency).clamp(0, 1);
             final dayInCycle = JalaliUtils.daysBetween(
@@ -334,6 +400,11 @@ class _TodayTabState extends State<TodayTab> {
                     c.habitId == entry.habit.id &&
                     c.status == CycleStatus.broken)
                 .length;
+            final progressItem = controller.activeProgressList
+                .firstWhereOrNull((p) => p.cycle.id == entry.cycle.id);
+            final pendingMilestone = progressItem != null
+                ? controller.pendingMilestoneForProgress(progressItem)
+                : null;
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 14),
@@ -345,6 +416,16 @@ class _TodayTabState extends State<TodayTab> {
                 specialRemaining: specialRem,
                 emergencyRemaining: emergencyRem,
                 failuresCount: failures,
+                pendingMilestoneDay: pendingMilestone,
+                onOpenMilestoneAnalysis: pendingMilestone == null
+                    ? null
+                    : () => showCycleAnalysisDialog(
+                          context,
+                          controller,
+                          habit: entry.habit,
+                          cycle: entry.cycle,
+                          milestoneDay: pendingMilestone,
+                        ),
                 onSelectBite: (biteType) async {
                   if (entry.log?.biteType == biteType) {
                     await controller.clearLogForDate(
@@ -389,6 +470,8 @@ class _HabitTodayCard extends StatelessWidget {
   final int specialRemaining;
   final int emergencyRemaining;
   final int failuresCount;
+  final int? pendingMilestoneDay;
+  final VoidCallback? onOpenMilestoneAnalysis;
   final ValueChanged<BiteType> onSelectBite;
 
   const _HabitTodayCard({
@@ -399,6 +482,8 @@ class _HabitTodayCard extends StatelessWidget {
     required this.specialRemaining,
     required this.emergencyRemaining,
     required this.failuresCount,
+    this.pendingMilestoneDay,
+    this.onOpenMilestoneAnalysis,
     required this.onSelectBite,
   });
 
@@ -506,7 +591,7 @@ class _HabitTodayCard extends StatelessWidget {
           Row(
             children: [
               _QuotaPill(
-                label: toPersianDigits('سهمیه ویژه: $specialRemaining از ۳'),
+                label: toPersianDigits('سهمیه ویژه: $specialRemaining از ۷'),
                 color: AppColors.specialBite,
               ),
               const SizedBox(width: 8),
@@ -547,6 +632,49 @@ class _HabitTodayCard extends StatelessWidget {
                 emergencyRemaining > 0 || currentBite == BiteType.emergency,
             onTap: () => onSelectBite(BiteType.emergency),
           ),
+          if (pendingMilestoneDay != null && onOpenMilestoneAnalysis != null) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: onOpenMilestoneAnalysis,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.goldSoft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.gold),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.analytics_rounded,
+                      color: AppColors.gold,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        toPersianDigits(
+                          'تحلیل روز ${pendingMilestoneDay!}ام چله: بررسی نقاط ضعف و قوت',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 14,
+                      color: AppColors.gold,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

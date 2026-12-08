@@ -202,7 +202,7 @@ class StatsTab extends StatelessWidget {
                         const Spacer(),
                         Text(
                           toPersianDigits(
-                            'ویژه ${activeCounts.special}/۳ • اضطراری ${activeCounts.emergency}/۱',
+                            'ویژه ${activeCounts.special}/۷ • اضطراری ${activeCounts.emergency}/۱',
                           ),
                           style: const TextStyle(
                             fontSize: 11,
@@ -241,6 +241,46 @@ class StatsTab extends StatelessWidget {
                       color: AppColors.gold,
                     ),
                   ),
+                  if (controller.analyses.any((a) => a.habitId == habit.id)) ...[
+                    const SizedBox(height: 10),
+                    ...controller.analyses
+                        .where((a) => a.habitId == habit.id)
+                        .map((a) => Container(
+                              margin: const EdgeInsets.only(bottom: 6),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceWarm.withValues(alpha: 0.55),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    toPersianDigits(
+                                      'تحلیل روز ${a.milestoneDay}ام چله:',
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.lapis,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'قوت: ${a.strengths}',
+                                    style: const TextStyle(fontSize: 11.5),
+                                  ),
+                                  Text(
+                                    'ضعف: ${a.weaknesses}',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )),
+                  ],
                 ],
               ),
             );

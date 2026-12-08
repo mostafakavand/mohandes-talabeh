@@ -48,7 +48,7 @@ class ChelleEngine {
     );
     if (newBite == BiteType.special &&
         counts.special >= ChelleCycle.maxSpecialBites) {
-      return 'سهمیه ۳ لقمه ویژه در این چله تمام شده است.';
+      return 'سهمیه ۷ لقمه ویژه در این چله تمام شده است.';
     }
     if (newBite == BiteType.emergency &&
         counts.emergency >= ChelleCycle.maxEmergencyBites) {

@@ -8,7 +8,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const _dbName = 'chelle_habits.db';
-  static const _dbVersion = 1;
+  static const _dbVersion = 2;
 
   Database? _db;
 
@@ -84,8 +84,54 @@ class DatabaseHelper {
           'key': 'settings_json',
           'value': jsonEncode(const AppSettings().toJson()),
         });
+
+        await _createV2Tables(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await _createV2Tables(db);
+        }
       },
     );
+  }
+
+  Future<void> _createV2Tables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cycle_analyses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        habit_id INTEGER NOT NULL,
+        cycle_id INTEGER NOT NULL,
+        milestone_day INTEGER NOT NULL,
+        strengths TEXT NOT NULL,
+        weaknesses TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (cycle_id, milestone_day),
+        FOREIGN KEY (habit_id) REFERENCES habits (id) ON DELETE CASCADE,
+        FOREIGN KEY (cycle_id) REFERENCES chelle_cycles (id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS motivation_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date_key TEXT NOT NULL,
+        item_title TEXT NOT NULL,
+        checked_at TEXT NOT NULL,
+        UNIQUE (date_key, item_title)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS satan_tactics_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        habit_id INTEGER NOT NULL,
+        tactic_name TEXT NOT NULL,
+        solution_text TEXT NOT NULL,
+        date_key TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (habit_id) REFERENCES habits (id) ON DELETE CASCADE
+      )
+    ''');
   }
 
   // -------------------- Habits (جدول الف) --------------------
@@ -220,6 +266,90 @@ class DatabaseHelper {
     );
   }
 
+  // -------------------- Cycle Analyses (تحلیل روز ۱۰، ۲۰ و ۳۰) --------------------
+
+  Future<List<CycleAnalysis>> getAnalyses() async {
+    final db = await database;
+    final rows = await db.query('cycle_analyses', orderBy: 'id ASC');
+    return rows.map(CycleAnalysis.fromMap).toList();
+  }
+
+  Future<void> upsertAnalysis(CycleAnalysis analysis) async {
+    final db = await database;
+    await db.insert(
+      'cycle_analyses',
+      analysis.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  // -------------------- Motivation Checklist (چک لیست انگیزه) --------------------
+
+  Future<List<MotivationLog>> getMotivationLogs() async {
+    final db = await database;
+    final rows = await db.query(
+      'motivation_logs',
+      orderBy: 'date_key DESC, id DESC',
+    );
+    return rows.map(MotivationLog.fromMap).toList();
+  }
+
+  Future<void> toggleMotivationItem({
+    required String dateKey,
+    required String itemTitle,
+    required bool checked,
+  }) async {
+    final db = await database;
+    if (checked) {
+      await db.insert(
+        'motivation_logs',
+        {
+          'date_key': dateKey,
+          'item_title': itemTitle,
+          'checked_at': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } else {
+      await db.delete(
+        'motivation_logs',
+        where: 'date_key = ? AND item_title = ?',
+        whereArgs: [dateKey, itemTitle],
+      );
+    }
+  }
+
+  // -------------------- Satan Tactics (تاکتیک‌های شیطان) --------------------
+
+  Future<List<SatanTacticEntry>> getSatanTactics() async {
+    final db = await database;
+    final rows = await db.query(
+      'satan_tactics_logs',
+      orderBy: 'id DESC',
+    );
+    return rows.map(SatanTacticEntry.fromMap).toList();
+  }
+
+  Future<int> insertSatanTactic(SatanTacticEntry entry) async {
+    final db = await database;
+    return db.insert('satan_tactics_logs', entry.toMap());
+  }
+
+  Future<void> updateSatanTactic(SatanTacticEntry entry) async {
+    final db = await database;
+    await db.update(
+      'satan_tactics_logs',
+      entry.toMap(),
+      where: 'id = ?',
+      whereArgs: [entry.id],
+    );
+  }
+
+  Future<void> deleteSatanTactic(int id) async {
+    final db = await database;
+    await db.delete('satan_tactics_logs', where: 'id = ?', whereArgs: [id]);
+  }
+
   // -------------------- Backup & Restore (JSON) --------------------
 
   Future<String> exportBackupJson() async {
@@ -227,16 +357,23 @@ class DatabaseHelper {
     final habits = await db.query('habits', orderBy: 'id ASC');
     final cycles = await db.query('chelle_cycles', orderBy: 'id ASC');
     final logs = await db.query('habit_logs', orderBy: 'id ASC');
+    final analyses = await db.query('cycle_analyses', orderBy: 'id ASC');
+    final motivationLogs = await db.query('motivation_logs', orderBy: 'id ASC');
+    final satanTactics =
+        await db.query('satan_tactics_logs', orderBy: 'id ASC');
     final settings = await getSettings();
 
     final payload = {
       'app': 'mohandes_talabeh',
-      'backup_version': 1,
+      'backup_version': 2,
       'exported_at': DateTime.now().toIso8601String(),
       'settings': settings.toJson(),
       'habits': habits,
       'chelle_cycles': cycles,
       'habit_logs': logs,
+      'cycle_analyses': analyses,
+      'motivation_logs': motivationLogs,
+      'satan_tactics_logs': satanTactics,
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
@@ -261,10 +398,20 @@ class DatabaseHelper {
     final habits = (decoded['habits'] as List).cast<Map<String, dynamic>>();
     final cycles = (decoded['chelle_cycles'] as List).cast<Map<String, dynamic>>();
     final logs = (decoded['habit_logs'] as List).cast<Map<String, dynamic>>();
+    final analyses =
+        ((decoded['cycle_analyses'] as List?) ?? []).cast<Map<String, dynamic>>();
+    final motivationLogs =
+        ((decoded['motivation_logs'] as List?) ?? []).cast<Map<String, dynamic>>();
+    final satanTactics =
+        ((decoded['satan_tactics_logs'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
     final settingsMap = decoded['settings'] as Map<String, dynamic>?;
 
     final db = await database;
     await db.transaction((txn) async {
+      await txn.delete('satan_tactics_logs');
+      await txn.delete('motivation_logs');
+      await txn.delete('cycle_analyses');
       await txn.delete('habit_logs');
       await txn.delete('chelle_cycles');
       await txn.delete('habits');
@@ -307,6 +454,38 @@ class DatabaseHelper {
           'date_key': l['date_key'],
           'bite_type': l['bite_type'],
           'updated_at': l['updated_at'],
+        });
+      }
+
+      for (final a in analyses) {
+        await txn.insert('cycle_analyses', {
+          'id': a['id'],
+          'habit_id': a['habit_id'],
+          'cycle_id': a['cycle_id'],
+          'milestone_day': a['milestone_day'],
+          'strengths': a['strengths'] ?? '',
+          'weaknesses': a['weaknesses'] ?? '',
+          'created_at': a['created_at'],
+        });
+      }
+
+      for (final m in motivationLogs) {
+        await txn.insert('motivation_logs', {
+          'id': m['id'],
+          'date_key': m['date_key'],
+          'item_title': m['item_title'],
+          'checked_at': m['checked_at'],
+        });
+      }
+
+      for (final st in satanTactics) {
+        await txn.insert('satan_tactics_logs', {
+          'id': st['id'],
+          'habit_id': st['habit_id'],
+          'tactic_name': st['tactic_name'],
+          'solution_text': st['solution_text'],
+          'date_key': st['date_key'],
+          'created_at': st['created_at'],
         });
       }
 

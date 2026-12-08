@@ -26,7 +26,7 @@ class TableATab extends StatefulWidget {
 class _TableATabState extends State<TableATab> {
   String _selectedCategory = 'همه';
 
-  static const _categories = ['همه', 'معنوی', 'سلامت', 'علمی', 'اخلاقی', 'نظم و کار'];
+  static const _categories = ['همه', ...AppConstants.tableACategories];
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +153,7 @@ class _TableATabState extends State<TableATab> {
                       onPressed: () async {
                         await controller.addHabitToTableA(
                           title: 'تلاوت و تدبر قرآن',
-                          category: 'معنوی',
+                          category: 'مستحب',
                           smallBite: 'یک صفحه تلاوت همراه با ترجمه',
                           specialBite: 'نصف صفحه تلاوت',
                           emergencyBite: 'پنج آیه با حضور قلب',
@@ -169,7 +169,7 @@ class _TableATabState extends State<TableATab> {
                         );
                         await controller.addHabitToTableA(
                           title: 'تحرک و تندرستی',
-                          category: 'سلامت',
+                          category: 'سلامتی',
                           smallBite: '۲۰ دقیقه پیاده‌روی یا ورزش',
                           specialBite: '۱۰ دقیقه نرمش در منزل',
                           emergencyBite: '۳ دقیقه کشش و تنفس عمیق',

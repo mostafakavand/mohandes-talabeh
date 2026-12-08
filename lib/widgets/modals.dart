@@ -980,8 +980,8 @@ class _PendingResetDialogState extends State<_PendingResetDialog> {
       widget.item.cycle.id!,
       widget.controller.logs,
     );
-    final specialRem =
-        (ChelleCycle.maxSpecialBites - counts.special).clamp(0, 3);
+    final specialRem = (ChelleCycle.maxSpecialBites - counts.special)
+        .clamp(0, ChelleCycle.maxSpecialBites);
     final emergencyRem =
         (ChelleCycle.maxEmergencyBites - counts.emergency).clamp(0, 1);
 
@@ -1334,7 +1334,7 @@ class _NextChelleSetupDialogState extends State<_NextChelleSetupDialog> {
               TextFormField(
                 controller: _specialCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'لقمه ویژه چله بعدی (سقف ۳ بار)',
+                  labelText: 'لقمه ویژه چله بعدی (سقف ۷ بار)',
                 ),
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? 'مقدار را بنویسید' : null,
@@ -1375,6 +1375,180 @@ class _NextChelleSetupDialogState extends State<_NextChelleSetupDialog> {
                   if (context.mounted) Navigator.of(context).pop();
                 },
                 child: const Text('فعلاً توقف (بعداً از جدول الف شروع می‌کنم)'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ۵. پنجره تحلیل نقاط ضعف و قوت در روز دهم، بیستم و سی‌ام چله
+Future<void> showCycleAnalysisDialog(
+  BuildContext context,
+  AppController controller, {
+  required Habit habit,
+  required ChelleCycle cycle,
+  required int milestoneDay,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => _CycleAnalysisDialog(
+      controller: controller,
+      habit: habit,
+      cycle: cycle,
+      milestoneDay: milestoneDay,
+    ),
+  );
+}
+
+class _CycleAnalysisDialog extends StatefulWidget {
+  final AppController controller;
+  final Habit habit;
+  final ChelleCycle cycle;
+  final int milestoneDay;
+
+  const _CycleAnalysisDialog({
+    required this.controller,
+    required this.habit,
+    required this.cycle,
+    required this.milestoneDay,
+  });
+
+  @override
+  State<_CycleAnalysisDialog> createState() => _CycleAnalysisDialogState();
+}
+
+class _CycleAnalysisDialogState extends State<_CycleAnalysisDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _strengthsCtrl = TextEditingController();
+  final _weaknessesCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _strengthsCtrl.dispose();
+    _weaknessesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = ChelleEngine.countBitesInCycle(
+      widget.cycle.id!,
+      widget.controller.logs,
+    );
+    final milestoneFa = toPersianDigits(widget.milestoneDay);
+
+    return Dialog(
+      backgroundColor: AppColors.background,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: const BorderSide(color: AppColors.turquoise, width: 1.4),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.turquoiseSoft,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.analytics_rounded,
+                      color: AppColors.turquoise,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'تحلیل روز $milestoneFaام چله',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        Text(
+                          widget.habit.title,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.turquoise,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Text(
+                  toPersianDigits(
+                    'عملکرد تا اینجا: ${counts.small} لقمه کوچک • ${counts.special} لقمه ویژه • ${counts.emergency} لقمه اضطراری',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.lapis,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _strengthsCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'نقاط قوت من در این روزها',
+                  hintText: 'چه عواملی باعث شد این عادت را خوب انجام دهم؟',
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'نقاط قوت را بنویسید' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _weaknessesCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'نقاط ضعف و موانع پیش‌آمده',
+                  hintText: 'چه زمان‌هایی به لقمه ویژه یا سختی برخوردم و چطور بهبود دهم؟',
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'نقاط ضعف را بنویسید' : null,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () async {
+                  if (!_formKey.currentState!.validate()) return;
+                  await widget.controller.saveCycleAnalysis(
+                    habitId: widget.habit.id!,
+                    cycleId: widget.cycle.id!,
+                    milestoneDay: widget.milestoneDay,
+                    strengths: _strengthsCtrl.text.trim(),
+                    weaknesses: _weaknessesCtrl.text.trim(),
+                  );
+                  if (!context.mounted) return;
+                  Navigator.of(context).pop();
+                  showAppToast(context, 'تحلیل روز $milestoneFaام ذخیره شد.');
+                },
+                icon: const Icon(Icons.check_rounded),
+                label: const Text('ثبت تحلیل'),
               ),
             ],
           ),

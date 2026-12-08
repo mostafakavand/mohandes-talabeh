@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../state/app_controller.dart';
 import '../tabs/calendar_tab.dart';
 import '../tabs/stats_tab.dart';
-import '../tabs/table_a_tab.dart';
+import '../tabs/tables_tab.dart';
 import '../tabs/today_tab.dart';
 import '../theme/app_theme.dart';
 import '../widgets/coach_mark_tour.dart';
@@ -287,14 +287,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                     NavigationDestination(
                       icon: Icon(
-                        Icons.menu_book_outlined,
+                        Icons.grid_view_outlined,
                         key: _tourKeys.tabTableA,
                       ),
                       selectedIcon: const Icon(
-                        Icons.menu_book_rounded,
+                        Icons.grid_view_rounded,
                         color: AppColors.turquoise,
                       ),
-                      label: 'جدول الف',
+                      label: 'جداول',
                     ),
                     NavigationDestination(
                       icon: Icon(
@@ -341,10 +341,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           dayPanelKey: _tourKeys.calendarDayPanel,
         );
       case 2:
-        return TableATab(
+        return TablesTab(
           controller: widget.controller,
           headerKey: _tourKeys.tableAHeader,
-          fabKey: _tourKeys.tableAFab,
+          tableACardKey: _tourKeys.tableAFab,
         );
       case 3:
       default:
