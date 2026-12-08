@@ -2,27 +2,35 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/chelle_engine.dart';
 import '../services/notification_service.dart';
+import '../services/update_service.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/jalali_utils.dart';
-import 'onboarding_dialog.dart';
 
 /// ۱. پنجره شناور تنظیمات (باز شدن از چرخ‌دنده گوشه بالا)
 Future<void> showFloatingSettingsDialog(
   BuildContext context,
-  AppController controller,
-) {
+  AppController controller, {
+  VoidCallback? onStartInteractiveTour,
+}) {
   return showDialog<void>(
     context: context,
     barrierDismissible: true,
-    builder: (ctx) => _FloatingSettingsDialog(controller: controller),
+    builder: (ctx) => _FloatingSettingsDialog(
+      controller: controller,
+      onStartInteractiveTour: onStartInteractiveTour,
+    ),
   );
 }
 
 class _FloatingSettingsDialog extends StatefulWidget {
   final AppController controller;
+  final VoidCallback? onStartInteractiveTour;
 
-  const _FloatingSettingsDialog({required this.controller});
+  const _FloatingSettingsDialog({
+    required this.controller,
+    this.onStartInteractiveTour,
+  });
 
   @override
   State<_FloatingSettingsDialog> createState() =>
@@ -31,6 +39,7 @@ class _FloatingSettingsDialog extends StatefulWidget {
 
 class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
   bool _busy = false;
+  bool _checkingUpdate = false;
 
   @override
   Widget build(BuildContext context) {
@@ -399,14 +408,82 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
 
                   const SizedBox(height: 14),
 
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      showOnboardingGuideDialog(context);
-                    },
-                    icon: const Icon(Icons.help_outline_rounded, size: 19),
-                    label: const Text('مشاهده راهنمای کار با برنامه'),
+                  // بخش بررسی بروزرسانی از گیت‌هاب
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.system_update_rounded,
+                              color: AppColors.turquoise,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'بروزرسانی برنامه',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              toPersianDigits('نسخه ${AppVersionInfo.version}'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: _checkingUpdate
+                                ? null
+                                : () => _handleCheckUpdate(context),
+                            icon: _checkingUpdate
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.refresh_rounded, size: 18),
+                            label: Text(
+                              _checkingUpdate
+                                  ? 'در حال بررسی گیت‌هاب...'
+                                  : 'بررسی بروزرسانی',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+
+                  const SizedBox(height: 14),
+
+                  if (widget.onStartInteractiveTour != null)
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        widget.onStartInteractiveTour!();
+                      },
+                      icon: const Icon(Icons.touch_app_rounded, size: 19),
+                      label: const Text('شروع راهنمای تعاملی بخش‌های برنامه'),
+                    ),
                 ],
               ),
             ),
@@ -414,6 +491,139 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
         );
       },
     );
+  }
+
+  Future<void> _handleCheckUpdate(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _checkingUpdate = true);
+    final result = await UpdateService.instance.checkForUpdates();
+    if (!mounted) return;
+    setState(() => _checkingUpdate = false);
+
+    if (!result.success) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(result.errorMessage ?? 'خطا در بررسی بروزرسانی')),
+      );
+      return;
+    }
+
+    if (!result.hasUpdate || result.downloadUrl == null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            toPersianDigits(
+              'شما از آخرین نسخه منهج (${result.currentVersion}) استفاده می‌کنید.',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (!context.mounted) return;
+    final sizeMb = result.assetSizeBytes != null
+        ? (result.assetSizeBytes! / (1024 * 1024)).toStringAsFixed(1)
+        : '';
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          toPersianDigits('نسخه جدید منهج (${result.latestVersion}) آماده است'),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                toPersianDigits(
+                  'نسخه فعلی شما: ${result.currentVersion}\nنسخه جدید: ${result.latestVersion}${sizeMb.isNotEmpty ? '\nحجم فایل: $sizeMb مگابایت' : ''}',
+                ),
+                style: const TextStyle(fontSize: 13, height: 1.6),
+              ),
+              if (result.releaseNotes != null &&
+                  result.releaseNotes!.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                const Text(
+                  'تغییرات این نسخه:',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  result.releaseNotes!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              const Text(
+                'آیا می‌خواهید فایل بروزرسانی دانلود و نصب شود؟',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('بعداً'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('بله، دانلود کن'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !context.mounted) return;
+
+    final rootNav = Navigator.of(context, rootNavigator: true);
+    var progress = 0.0;
+    StateSetter? setDialogState;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          setDialogState = setS;
+          return AlertDialog(
+            title: const Text('در حال دانلود بروزرسانی...'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LinearProgressIndicator(
+                  value: progress > 0 ? progress : null,
+                  color: AppColors.turquoise,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  toPersianDigits('${(progress * 100).round()}٪'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
+    final dlRes = await UpdateService.instance.downloadAndInstallApk(
+      url: result.downloadUrl!,
+      fileName: result.assetName ?? 'manhaj-update.apk',
+      onProgress: (p) {
+        progress = p;
+        setDialogState?.call(() {});
+      },
+    );
+
+    if (mounted) {
+      rootNav.pop();
+      messenger.showSnackBar(SnackBar(content: Text(dlRes.message)));
+    }
   }
 }
 

@@ -28,3 +28,4 @@
 -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
 
 -keep class com.dexterous.** { *; }
+-keep class com.crazecoder.openfile.** { *; }

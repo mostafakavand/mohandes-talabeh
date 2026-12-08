@@ -33,9 +33,9 @@ android {
             val ksFile = file("release.jks")
             if (ksFile.exists()) {
                 storeFile = ksFile
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "chelle1405"
-                keyAlias = System.getenv("KEY_ALIAS") ?: "chelle"
-                keyPassword = System.getenv("KEY_PASSWORD") ?: "chelle1405"
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "manhaj1405"
+                keyAlias = System.getenv("KEY_ALIAS") ?: "manhaj"
+                keyPassword = System.getenv("KEY_PASSWORD") ?: "manhaj1405"
             }
             enableV1Signing = true
             enableV2Signing = true

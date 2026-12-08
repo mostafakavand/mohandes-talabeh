@@ -1,4 +1,4 @@
-name: Build Chelle Android APK
+name: Build Manhaj Android APK
 
 on:
   push:
@@ -42,15 +42,20 @@ jobs:
       - name: Prepare Release Keystore
         run: |
           if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/release.jks
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/release.p12
+            ALIAS=$(keytool -list -keystore android/app/release.p12 -storepass manhaj1405 | grep PrivateKeyEntry | head -n1 | cut -d',' -f1)
+            keytool -importkeystore \
+              -srckeystore android/app/release.p12 -srcstoretype PKCS12 -srcstorepass manhaj1405 -srcalias "$ALIAS" \
+              -destkeystore android/app/release.jks -deststoretype PKCS12 -deststorepass manhaj1405 -destalias manhaj -destkeypass manhaj1405
+            rm -f android/app/release.p12
           else
             keytool -genkeypair -v \
               -keystore android/app/release.jks \
-              -storepass chelle1405 \
-              -alias chelle \
-              -keypass chelle1405 \
+              -storepass manhaj1405 \
+              -alias manhaj \
+              -keypass manhaj1405 \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Chelle App, O=Chelle, C=IR"
+              -dname "CN=Manhaj App, O=Manhaj, C=IR"
           fi
 
       - name: Install dependencies
@@ -67,32 +72,36 @@ jobs:
 
       - name: Rename APKs for direct download
         run: |
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/chelle-arm64.apk
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/app/outputs/flutter-apk/chelle-armeabi-v7a.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/manhaj-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/app/outputs/flutter-apk/manhaj-armeabi-v7a.apk
           ls -lh build/app/outputs/flutter-apk/*.apk
 
       - name: Upload arm64-v8a APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: chelle-arm64-apk
-          path: build/app/outputs/flutter-apk/chelle-arm64.apk
+          name: manhaj-arm64-apk
+          path: build/app/outputs/flutter-apk/manhaj-arm64.apk
           retention-days: 30
 
       - name: Upload armeabi-v7a APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: chelle-armeabi-v7a-apk
-          path: build/app/outputs/flutter-apk/chelle-armeabi-v7a.apk
+          name: manhaj-armeabi-v7a-apk
+          path: build/app/outputs/flutter-apk/manhaj-armeabi-v7a.apk
           retention-days: 30
 
-      - name: Publish direct APK files to GitHub Release
+      - name: Publish versioned GitHub Release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          TAG="v${VERSION}"
           gh release delete latest --yes || true
-          gh release create latest \
-            build/app/outputs/flutter-apk/chelle-arm64.apk \
-            build/app/outputs/flutter-apk/chelle-armeabi-v7a.apk \
-            --title "Chelle App - Latest Android APK" \
-            --notes "فایل نصبی سبک برای اندروید: برای گوشی‌های جدید (از جمله اندروید ۱۳) فایل chelle-arm64.apk را مستقیم دانلود و نصب کنید."
+          git push origin --delete latest || true
+          gh release delete "$TAG" --yes || true
+          gh release create "$TAG" \
+            build/app/outputs/flutter-apk/manhaj-arm64.apk \
+            build/app/outputs/flutter-apk/manhaj-armeabi-v7a.apk \
+            --title "منهج (Manhaj) $TAG" \
+            --notes "انتشار رسمی نسخه $VERSION اپلیکیشن منهج. برای گوشی‌های جدید (از جمله اندروید ۱۳) فایل manhaj-arm64.apk را دانلود و نصب کنید."

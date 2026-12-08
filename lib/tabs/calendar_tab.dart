@@ -9,8 +9,15 @@ import '../widgets/modals.dart';
 
 class CalendarTab extends StatefulWidget {
   final AppController controller;
+  final GlobalKey? calendarGridKey;
+  final GlobalKey? dayPanelKey;
 
-  const CalendarTab({super.key, required this.controller});
+  const CalendarTab({
+    super.key,
+    required this.controller,
+    this.calendarGridKey,
+    this.dayPanelKey,
+  });
 
   @override
   State<CalendarTab> createState() => _CalendarTabState();
@@ -46,6 +53,7 @@ class _CalendarTabState extends State<CalendarTab> {
       children: [
         // تقویم ماهانه شمسی
         Container(
+          key: widget.calendarGridKey,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppColors.surface,
@@ -229,6 +237,7 @@ class _CalendarTabState extends State<CalendarTab> {
 
         if (dayEntries.isEmpty)
           Container(
+            key: widget.dayPanelKey,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: AppColors.surface,
@@ -242,7 +251,9 @@ class _CalendarTabState extends State<CalendarTab> {
             ),
           )
         else
-          ...dayEntries.map((entry) {
+          Column(
+            key: widget.dayPanelKey,
+            children: dayEntries.map((entry) {
             final counts = ChelleEngine.countBitesInCycle(
               entry.cycle.id!,
               controller.logs,
@@ -351,7 +362,8 @@ class _CalendarTabState extends State<CalendarTab> {
                 ],
               ),
             );
-          }),
+          }).toList(),
+          ),
       ],
     );
   }

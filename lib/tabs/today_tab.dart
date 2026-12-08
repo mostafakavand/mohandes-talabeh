@@ -10,11 +10,15 @@ import '../widgets/modals.dart';
 class TodayTab extends StatefulWidget {
   final AppController controller;
   final VoidCallback onGoToTableA;
+  final GlobalKey? summaryKey;
+  final GlobalKey? habitsAreaKey;
 
   const TodayTab({
     super.key,
     required this.controller,
     required this.onGoToTableA,
+    this.summaryKey,
+    this.habitsAreaKey,
   });
 
   @override
@@ -53,6 +57,7 @@ class _TodayTabState extends State<TodayTab> {
       children: [
         // کارت شمسه‌دار بالای صفحه امروز
         Container(
+          key: widget.summaryKey,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             gradient: const LinearGradient(
@@ -287,24 +292,29 @@ class _TodayTabState extends State<TodayTab> {
         const SizedBox(height: 18),
 
         if (entries.isEmpty)
-          _EmptyTodayState(
-            onAddHabit: () async {
-              final res = await showHabitFormSheet(context);
-              if (res != null) {
-                await controller.addHabitToTableA(
-                  title: res.title,
-                  category: res.category,
-                  smallBite: res.smallBite,
-                  specialBite: res.specialBite,
-                  emergencyBite: res.emergencyBite,
-                  activateImmediately: res.activateImmediately,
-                );
-              }
-            },
-            onGoToTableA: widget.onGoToTableA,
+          KeyedSubtree(
+            key: widget.habitsAreaKey,
+            child: _EmptyTodayState(
+              onAddHabit: () async {
+                final res = await showHabitFormSheet(context);
+                if (res != null) {
+                  await controller.addHabitToTableA(
+                    title: res.title,
+                    category: res.category,
+                    smallBite: res.smallBite,
+                    specialBite: res.specialBite,
+                    emergencyBite: res.emergencyBite,
+                    activateImmediately: res.activateImmediately,
+                  );
+                }
+              },
+              onGoToTableA: widget.onGoToTableA,
+            ),
           )
         else
-          ...entries.map((entry) {
+          Column(
+            key: widget.habitsAreaKey,
+            children: entries.map((entry) {
             final counts = ChelleEngine.countBitesInCycle(
               entry.cycle.id!,
               controller.logs,
@@ -365,7 +375,8 @@ class _TodayTabState extends State<TodayTab> {
                 },
               ),
             );
-          }),
+          }).toList(),
+          ),
       ],
     );
   }

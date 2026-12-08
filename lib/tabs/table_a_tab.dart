@@ -9,8 +9,15 @@ import '../widgets/modals.dart';
 
 class TableATab extends StatefulWidget {
   final AppController controller;
+  final GlobalKey? headerKey;
+  final GlobalKey? fabKey;
 
-  const TableATab({super.key, required this.controller});
+  const TableATab({
+    super.key,
+    required this.controller,
+    this.headerKey,
+    this.fabKey,
+  });
 
   @override
   State<TableATab> createState() => _TableATabState();
@@ -36,6 +43,7 @@ class _TableATabState extends State<TableATab> {
           children: [
             // توضیح جدول الف
             Container(
+              key: widget.headerKey,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: AppColors.surface,
@@ -415,6 +423,7 @@ class _TableATabState extends State<TableATab> {
           bottom: 18,
           left: 18,
           child: FloatingActionButton.extended(
+            key: widget.fabKey,
             onPressed: () async {
               final res = await showHabitFormSheet(context);
               if (res != null) {

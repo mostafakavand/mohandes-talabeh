@@ -8,8 +8,15 @@ import '../widgets/charts.dart';
 
 class StatsTab extends StatelessWidget {
   final AppController controller;
+  final GlobalKey? overviewKey;
+  final GlobalKey? chartsKey;
 
-  const StatsTab({super.key, required this.controller});
+  const StatsTab({
+    super.key,
+    required this.controller,
+    this.overviewKey,
+    this.chartsKey,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +47,7 @@ class StatsTab extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
       children: [
         GridView.count(
+          key: widget.overviewKey,
           crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -74,15 +82,21 @@ class StatsTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        BiteDistributionChart(
-          smallCount: smallCount,
-          specialCount: specialCount,
-          emergencyCount: emergencyCount,
-        ),
-        const SizedBox(height: 14),
-        DailyActivityChart(
-          logs: controller.logs,
-          todayKey: controller.todayKey,
+        Column(
+          key: widget.chartsKey,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BiteDistributionChart(
+              smallCount: smallCount,
+              specialCount: specialCount,
+              emergencyCount: emergencyCount,
+            ),
+            const SizedBox(height: 14),
+            DailyActivityChart(
+              logs: controller.logs,
+              todayKey: controller.todayKey,
+            ),
+          ],
         ),
         const SizedBox(height: 18),
         Text(

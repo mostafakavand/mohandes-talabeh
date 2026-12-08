@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chelle_habits/models/models.dart';
 import 'package:chelle_habits/services/chelle_engine.dart';
+import 'package:chelle_habits/services/update_service.dart';
 import 'package:chelle_habits/utils/jalali_utils.dart';
 
 void main() {
@@ -168,6 +169,14 @@ void main() {
 
       final incompleteLogs = logs.sublist(0, 39);
       expect(ChelleEngine.isCycleComplete40Days(cycleA, incompleteLogs), isFalse);
+    });
+
+    test('compares semantic versions accurately for updater', () {
+      expect(UpdateService.isNewerVersion('v1.1.1', '1.1.0'), isTrue);
+      expect(UpdateService.isNewerVersion('1.2.0', '1.1.0'), isTrue);
+      expect(UpdateService.isNewerVersion('2.0.0', '1.9.9'), isTrue);
+      expect(UpdateService.isNewerVersion('v1.1.0', '1.1.0'), isFalse);
+      expect(UpdateService.isNewerVersion('1.0.9', '1.1.0'), isFalse);
     });
   });
 }
