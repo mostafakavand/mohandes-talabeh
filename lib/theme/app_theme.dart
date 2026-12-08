@@ -277,8 +277,8 @@ class ChelleLogoMark extends StatelessWidget {
           ),
         ],
       ),
-      child: CustomPaint(
-        painter: const _LogoMarkPainter(),
+      child: const CustomPaint(
+        painter: _LogoMarkPainter(),
       ),
     );
   }
