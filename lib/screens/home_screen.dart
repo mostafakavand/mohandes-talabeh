@@ -58,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _permissionDialogShownThisLaunch = true;
         await showPermissionGuideDialog(context, widget.controller);
       }
-      if (!mounted) return;
+      if (!context.mounted) return;
       await _checkResetsAndNextChelles();
     } finally {
       _checkingDialogs = false;
@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _runMidnightAndNextChelleChecks() async {
-    if (_checkingDialogs || !mounted) return;
+    if (_checkingDialogs || !context.mounted) return;
     _checkingDialogs = true;
     try {
       await _checkResetsAndNextChelles();
@@ -76,16 +76,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _checkResetsAndNextChelles() async {
-    while (mounted) {
+    while (context.mounted) {
       final resets = widget.controller.pendingResets;
       if (resets.isEmpty) break;
-      if (!context.mounted) return;
       await showPendingResetDialog(context, widget.controller, resets.first);
     }
-    while (mounted) {
+    while (context.mounted) {
       final nexts = widget.controller.pendingNextChelles;
       if (nexts.isEmpty) break;
-      if (!context.mounted) return;
       await showNextChelleSetupDialog(context, widget.controller, nexts.first);
     }
   }
