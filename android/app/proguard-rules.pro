@@ -1,3 +1,6 @@
+# Flutter Play Core deferred components (unused offline)
+-dontwarn com.google.android.play.core.**
+
 # Keep Flutter & plugin classes
 -keep class io.flutter.app.** { *; }
 -keep class io.flutter.plugin.** { *; }
