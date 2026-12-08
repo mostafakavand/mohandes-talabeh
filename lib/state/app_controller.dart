@@ -74,10 +74,20 @@ class AppController extends ChangeNotifier {
       hour: settings.notificationHour,
       minute: settings.notificationMinute,
     );
-    await _notifications.scheduleMilestoneNotifications(active);
+    await _notifications.scheduleMilestoneNotifications(
+      active,
+      intervalDays: settings.analysisIntervalDays,
+    );
     await _notifications.scheduleInactivityMotivationReminder(
       hasActiveHabits: active.isNotEmpty,
     );
+  }
+
+  Future<void> updateAnalysisInterval(int intervalDays) async {
+    settings = settings.copyWith(analysisIntervalDays: intervalDays);
+    await _db.saveSettings(settings);
+    await rescheduleNotifications();
+    notifyListeners();
   }
 
   Future<void> markOnboardingCompleted() async {
@@ -192,6 +202,115 @@ class AppController extends ChangeNotifier {
       notifyListeners();
     }
     return id;
+  }
+
+  /// افزودن عادت با تاریخ شروع گذشته (همراه با چله‌های سپری‌شده، شکست‌های قبلی و ثبت روزهای چله فعلی)
+  Future<int> addPastStartedHabitWithBackfill({
+    required String title,
+    required String category,
+    required String startDateKey,
+    required int initialFailures,
+    required List<({String smallBite, String specialBite, String emergencyBite})>
+        pastCompletedBites,
+    required String activeSmallBite,
+    required String activeSpecialBite,
+    required String activeEmergencyBite,
+    required Map<String, BiteType> activeDayLogs,
+  }) async {
+    final nowIso = DateTime.now().toIso8601String();
+    final habitId = await _db.insertHabit(Habit(
+      title: title.trim(),
+      category: category.trim(),
+      smallBite: activeSmallBite.trim(),
+      specialBite: activeSpecialBite.trim(),
+      emergencyBite: activeEmergencyBite.trim(),
+      createdAt: nowIso,
+      initialFailures: initialFailures,
+    ));
+
+    // ثبت چله‌های کامل‌شده گذشته (هر چله ۴۰ روز)
+    for (var idx = 0; idx < pastCompletedBites.length; idx++) {
+      final bites = pastCompletedBites[idx];
+      final cStart = JalaliUtils.addDays(startDateKey, idx * ChelleCycle.totalDays);
+      final cEnd = JalaliUtils.addDays(cStart, ChelleCycle.totalDays - 1);
+      final cycleId = await _db.insertCycle(ChelleCycle(
+        habitId: habitId,
+        cycleNumber: idx + 1,
+        attemptNumber: 1,
+        startDate: cStart,
+        endDate: cEnd,
+        status: CycleStatus.completed,
+        smallBite: bites.smallBite.trim(),
+        specialBite: bites.specialBite.trim(),
+        emergencyBite: bites.emergencyBite.trim(),
+        createdAt: nowIso,
+        baselineDay: ChelleCycle.totalDays,
+      ));
+
+      for (var d = 0; d < ChelleCycle.totalDays; d++) {
+        await _db.upsertLog(HabitLog(
+          habitId: habitId,
+          cycleId: cycleId,
+          dateKey: JalaliUtils.addDays(cStart, d),
+          biteType: BiteType.small,
+          updatedAt: nowIso,
+        ));
+      }
+    }
+
+    // چله فعلی که از تاریخ زیر آغاز شده و هنوز در حال ادامه است
+    final activeStart = JalaliUtils.addDays(
+      startDateKey,
+      pastCompletedBites.length * ChelleCycle.totalDays,
+    );
+    final rawElapsed = JalaliUtils.daysBetween(activeStart, todayKey) + 1;
+    final baselineDay = rawElapsed.clamp(1, ChelleCycle.totalDays);
+
+    final activeCycleId = await _db.insertCycle(ChelleCycle(
+      habitId: habitId,
+      cycleNumber: pastCompletedBites.length + 1,
+      attemptNumber: 1,
+      startDate: activeStart,
+      status: CycleStatus.active,
+      smallBite: activeSmallBite.trim(),
+      specialBite: activeSpecialBite.trim(),
+      emergencyBite: activeEmergencyBite.trim(),
+      createdAt: nowIso,
+      baselineDay: baselineDay,
+    ));
+
+    for (final entry in activeDayLogs.entries) {
+      await _db.upsertLog(HabitLog(
+        habitId: habitId,
+        cycleId: activeCycleId,
+        dateKey: entry.key,
+        biteType: entry.value,
+        updatedAt: nowIso,
+      ));
+    }
+
+    await _reloadData();
+
+    // اگر کاربر تا روز ۴۰ام را کامل ثبت کرده باشد، وضعیت چله به اتمام رسیده علامت بخورد
+    final createdActive =
+        cycles.firstWhereOrNull((c) => c.id == activeCycleId);
+    if (createdActive != null &&
+        ChelleEngine.isCycleComplete40Days(createdActive, logs)) {
+      final end40 = JalaliUtils.addDays(
+        createdActive.startDate,
+        ChelleCycle.totalDays - 1,
+      );
+      await _db.updateCycle(createdActive.copyWith(
+        status: CycleStatus.completed,
+        endDate: end40,
+      ));
+      await _db.setHabitNextChellePending(habitId, true);
+      await _reloadData();
+    }
+
+    await rescheduleNotifications();
+    notifyListeners();
+    return habitId;
   }
 
   Future<void> updateHabitInTableA(Habit habit) async {
@@ -407,7 +526,11 @@ class AppController extends ChangeNotifier {
   int? pendingMilestoneForProgress(HabitCycleProgress progress) {
     final cycleId = progress.cycle.id;
     if (cycleId == null) return null;
-    for (final m in const [30, 20, 10]) {
+    final milestones = ChelleEngine.milestoneDaysForInterval(
+      settings.analysisIntervalDays,
+    ).reversed;
+    for (final m in milestones) {
+      if (m < progress.cycle.baselineDay) continue;
       if (progress.currentDayNumber >= m) {
         final exists = analyses.any(
           (a) => a.cycleId == cycleId && a.milestoneDay == m,

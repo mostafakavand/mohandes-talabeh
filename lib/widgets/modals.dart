@@ -231,6 +231,81 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
 
                   const SizedBox(height: 14),
 
+                  // بخش فاصله تحلیل‌های دوره‌ای چله
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.analytics_outlined,
+                              color: AppColors.turquoise,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'فاصله تحلیل‌های دوره‌ای چله',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: s.analysisIntervalDays > 2
+                                  ? () => widget.controller
+                                      .updateAnalysisInterval(
+                                          s.analysisIntervalDays - 1)
+                                  : null,
+                              icon: const Icon(
+                                  Icons.remove_circle_outline_rounded),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            Text(
+                              toPersianDigits('${s.analysisIntervalDays} روز'),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.turquoise,
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: s.analysisIntervalDays < 40
+                                  ? () => widget.controller
+                                      .updateAnalysisInterval(
+                                          s.analysisIntervalDays + 1)
+                                  : null,
+                              icon:
+                                  const Icon(Icons.add_circle_outline_rounded),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          toPersianDigits(
+                            'اعلان بررسی نقاط ضعف و قوت در روزهای: ${ChelleEngine.milestoneDaysForInterval(s.analysisIntervalDays).join('، ')} (بر اساس روزهای سپری‌شده هر چله)',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
                   // بخش وضعیت دسترسی‌های اندروید
                   Container(
                     padding: const EdgeInsets.all(14),

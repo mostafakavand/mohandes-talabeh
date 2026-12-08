@@ -7,8 +7,8 @@ import '../theme/app_theme.dart';
 import '../utils/jalali_utils.dart';
 import '../utils/list_ext.dart';
 import '../widgets/app_toast.dart';
-import '../widgets/habit_form_sheet.dart';
 import '../widgets/modals.dart';
+import '../widgets/past_chelle_wizard_dialog.dart';
 
 class TodayTab extends StatefulWidget {
   final AppController controller;
@@ -362,19 +362,7 @@ class _TodayTabState extends State<TodayTab> {
           KeyedSubtree(
             key: widget.habitsAreaKey,
             child: _EmptyTodayState(
-              onAddHabit: () async {
-                final res = await showHabitFormSheet(context);
-                if (res != null) {
-                  await controller.addHabitToTableA(
-                    title: res.title,
-                    category: res.category,
-                    smallBite: res.smallBite,
-                    specialBite: res.specialBite,
-                    emergencyBite: res.emergencyBite,
-                    activateImmediately: res.activateImmediately,
-                  );
-                }
-              },
+              onAddHabit: () => handleCreateHabitFlow(context, controller),
               onGoToTableA: widget.onGoToTableA,
             ),
           )
@@ -396,10 +384,11 @@ class _TodayTabState extends State<TodayTab> {
                 ) +
                 1;
             final failures = controller.cycles
-                .where((c) =>
-                    c.habitId == entry.habit.id &&
-                    c.status == CycleStatus.broken)
-                .length;
+                    .where((c) =>
+                        c.habitId == entry.habit.id &&
+                        c.status == CycleStatus.broken)
+                    .length +
+                entry.habit.initialFailures;
             final progressItem = controller.activeProgressList
                 .firstWhereOrNull((p) => p.cycle.id == entry.cycle.id);
             final pendingMilestone = progressItem != null

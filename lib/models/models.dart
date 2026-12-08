@@ -111,6 +111,7 @@ class Habit {
   final String emergencyBite;
   final String createdAt;
   final bool isArchived;
+  final int initialFailures;
 
   const Habit({
     this.id,
@@ -121,6 +122,7 @@ class Habit {
     required this.emergencyBite,
     required this.createdAt,
     this.isArchived = false,
+    this.initialFailures = 0,
   });
 
   Habit copyWith({
@@ -132,6 +134,7 @@ class Habit {
     String? emergencyBite,
     String? createdAt,
     bool? isArchived,
+    int? initialFailures,
   }) {
     return Habit(
       id: id ?? this.id,
@@ -142,6 +145,7 @@ class Habit {
       emergencyBite: emergencyBite ?? this.emergencyBite,
       createdAt: createdAt ?? this.createdAt,
       isArchived: isArchived ?? this.isArchived,
+      initialFailures: initialFailures ?? this.initialFailures,
     );
   }
 
@@ -154,6 +158,7 @@ class Habit {
         'emergency_bite': emergencyBite,
         'created_at': createdAt,
         'is_archived': isArchived ? 1 : 0,
+        'initial_failures': initialFailures,
       };
 
   factory Habit.fromMap(Map<String, dynamic> map) => Habit(
@@ -165,6 +170,7 @@ class Habit {
         emergencyBite: map['emergency_bite'] as String,
         createdAt: map['created_at'] as String,
         isArchived: (map['is_archived'] as int? ?? 0) == 1,
+        initialFailures: (map['initial_failures'] as int?) ?? 0,
       );
 }
 
@@ -184,6 +190,7 @@ class ChelleCycle {
   final String specialBite;
   final String emergencyBite;
   final String createdAt;
+  final int baselineDay;
 
   const ChelleCycle({
     this.id,
@@ -197,6 +204,7 @@ class ChelleCycle {
     required this.specialBite,
     required this.emergencyBite,
     required this.createdAt,
+    this.baselineDay = 1,
   });
 
   ChelleCycle copyWith({
@@ -212,6 +220,7 @@ class ChelleCycle {
     String? specialBite,
     String? emergencyBite,
     String? createdAt,
+    int? baselineDay,
   }) {
     return ChelleCycle(
       id: id ?? this.id,
@@ -225,6 +234,7 @@ class ChelleCycle {
       specialBite: specialBite ?? this.specialBite,
       emergencyBite: emergencyBite ?? this.emergencyBite,
       createdAt: createdAt ?? this.createdAt,
+      baselineDay: baselineDay ?? this.baselineDay,
     );
   }
 
@@ -240,6 +250,7 @@ class ChelleCycle {
         'special_bite': specialBite,
         'emergency_bite': emergencyBite,
         'created_at': createdAt,
+        'baseline_day': baselineDay,
       };
 
   factory ChelleCycle.fromMap(Map<String, dynamic> map) => ChelleCycle(
@@ -254,6 +265,7 @@ class ChelleCycle {
         specialBite: map['special_bite'] as String,
         emergencyBite: map['emergency_bite'] as String,
         createdAt: map['created_at'] as String,
+        baselineDay: (map['baseline_day'] as int?) ?? 1,
       );
 }
 
@@ -317,6 +329,7 @@ class AppSettings {
   final int notificationMinute;
   final String? lastBackupAt;
   final bool onboardingCompleted;
+  final int analysisIntervalDays;
 
   const AppSettings({
     this.notificationEnabled = true,
@@ -324,6 +337,7 @@ class AppSettings {
     this.notificationMinute = 0,
     this.lastBackupAt,
     this.onboardingCompleted = false,
+    this.analysisIntervalDays = 10,
   });
 
   AppSettings copyWith({
@@ -333,6 +347,7 @@ class AppSettings {
     String? lastBackupAt,
     bool clearLastBackupAt = false,
     bool? onboardingCompleted,
+    int? analysisIntervalDays,
   }) {
     return AppSettings(
       notificationEnabled: notificationEnabled ?? this.notificationEnabled,
@@ -341,6 +356,8 @@ class AppSettings {
       lastBackupAt:
           clearLastBackupAt ? null : (lastBackupAt ?? this.lastBackupAt),
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+      analysisIntervalDays:
+          (analysisIntervalDays ?? this.analysisIntervalDays).clamp(2, 40),
     );
   }
 
@@ -350,6 +367,7 @@ class AppSettings {
         'notification_minute': notificationMinute,
         'last_backup_at': lastBackupAt,
         'onboarding_completed': onboardingCompleted,
+        'analysis_interval_days': analysisIntervalDays,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -358,6 +376,8 @@ class AppSettings {
         notificationMinute: (json['notification_minute'] as int?) ?? 0,
         lastBackupAt: json['last_backup_at'] as String?,
         onboardingCompleted: (json['onboarding_completed'] as bool?) ?? false,
+        analysisIntervalDays:
+            ((json['analysis_interval_days'] as int?) ?? 10).clamp(2, 40),
       );
 }
 

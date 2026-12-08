@@ -4,6 +4,16 @@ import '../utils/jalali_utils.dart';
 class ChelleEngine {
   ChelleEngine._();
 
+  /// فهرست روزهای تحلیل یک چله ۴۰ روزه بر اساس فاصله تنظیمی کاربر (پیش‌فرض هر ۱۰ روز => ۱۰، ۲۰، ۳۰، ۴۰)
+  static List<int> milestoneDaysForInterval(int intervalDays) {
+    final step = intervalDays.clamp(2, ChelleCycle.totalDays);
+    final list = <int>[];
+    for (var d = step; d <= ChelleCycle.totalDays; d += step) {
+      list.add(d);
+    }
+    return list;
+  }
+
   /// بررسی تعداد سهمیه مصرف‌شده در یک چله (با امکان نادیده‌گرفتن یک روز در حال ویرایش)
   static ({int small, int special, int emergency}) countBitesInCycle(
     int cycleId,
@@ -182,9 +192,10 @@ class ChelleEngine {
       final currentDay = rawDay.clamp(1, ChelleCycle.totalDays);
 
       final failuresCount = cycles
-          .where((c) =>
-              c.habitId == habit.id && c.status == CycleStatus.broken)
-          .length;
+              .where((c) =>
+                  c.habitId == habit.id && c.status == CycleStatus.broken)
+              .length +
+          habit.initialFailures;
       final completedChellesCount = cycles
           .where((c) =>
               c.habitId == habit.id && c.status == CycleStatus.completed)

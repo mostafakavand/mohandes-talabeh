@@ -6,6 +6,7 @@ import '../utils/jalali_utils.dart';
 import '../utils/list_ext.dart';
 import '../widgets/habit_form_sheet.dart';
 import '../widgets/modals.dart';
+import '../widgets/past_chelle_wizard_dialog.dart';
 
 class TableATab extends StatefulWidget {
   final AppController controller;
@@ -195,10 +196,11 @@ class _TableATabState extends State<TableATab> {
                         c.status == CycleStatus.completed)
                     .length;
                 final brokenCount = controller.cycles
-                    .where((c) =>
-                        c.habitId == habit.id &&
-                        c.status == CycleStatus.broken)
-                    .length;
+                        .where((c) =>
+                            c.habitId == habit.id &&
+                            c.status == CycleStatus.broken)
+                        .length +
+                    habit.initialFailures;
                 final isPendingNext =
                     controller.pendingNextChelleHabitIds.contains(habit.id);
 
@@ -424,19 +426,7 @@ class _TableATabState extends State<TableATab> {
           left: 18,
           child: FloatingActionButton.extended(
             key: widget.fabKey,
-            onPressed: () async {
-              final res = await showHabitFormSheet(context);
-              if (res != null) {
-                await controller.addHabitToTableA(
-                  title: res.title,
-                  category: res.category,
-                  smallBite: res.smallBite,
-                  specialBite: res.specialBite,
-                  emergencyBite: res.emergencyBite,
-                  activateImmediately: res.activateImmediately,
-                );
-              }
-            },
+            onPressed: () => handleCreateHabitFlow(context, controller),
             backgroundColor: AppColors.turquoise,
             foregroundColor: Colors.white,
             icon: const Icon(Icons.add_rounded),

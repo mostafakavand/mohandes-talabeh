@@ -128,6 +128,12 @@ void main() {
       expect(AppConstants.satanTactics.length, 9);
     });
 
+    test('calculates milestone days based on interval and skips baselineDay', () {
+      expect(ChelleEngine.milestoneDaysForInterval(10), [10, 20, 30, 40]);
+      expect(ChelleEngine.milestoneDaysForInterval(14), [14, 28]);
+      expect(ChelleEngine.milestoneDaysForInterval(20), [20, 40]);
+    });
+
     test('detects unlogged yesterday independently per habit', () {
       final logs = [
         // Habit A logged yesterday, Habit B missed yesterday

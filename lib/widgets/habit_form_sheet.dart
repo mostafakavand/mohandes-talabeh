@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
+import '../utils/jalali_utils.dart';
+import 'jalali_date_picker.dart';
 
 class HabitFormResult {
   final String title;
@@ -9,6 +11,7 @@ class HabitFormResult {
   final String specialBite;
   final String emergencyBite;
   final bool activateImmediately;
+  final String? pastStartDateKey;
 
   const HabitFormResult({
     required this.title,
@@ -17,6 +20,7 @@ class HabitFormResult {
     required this.specialBite,
     required this.emergencyBite,
     required this.activateImmediately,
+    this.pastStartDateKey,
   });
 }
 
@@ -49,6 +53,8 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
   late final TextEditingController _emergencyCtrl;
   late String _category;
   bool _activateNow = true;
+  bool _startedInPast = false;
+  late String _pastStartKey;
 
   static const _categories = AppConstants.tableACategories;
 
@@ -63,6 +69,7 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
     _category = (e != null && _categories.contains(e.category))
         ? e.category
         : _categories.first;
+    _pastStartKey = JalaliUtils.addDays(JalaliUtils.todayKey(), -1);
   }
 
   @override
@@ -185,21 +192,122 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.border),
                   ),
-                  child: SwitchListTile(
-                    title: const Text(
-                      'شروع چله از همین امروز',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        title: const Text(
+                          'فعال‌سازی چله برای این عادت',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: const Text(
+                          'اگر غیرفعال باشد، فقط در جدول الف ذخیره می‌شود.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        activeColor: AppColors.turquoise,
+                        value: _activateNow,
+                        onChanged: (v) => setState(() => _activateNow = v),
                       ),
-                    ),
-                    subtitle: const Text(
-                      'اگر غیرفعال باشد، فقط در جدول الف ذخیره می‌شود.',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    activeColor: AppColors.turquoise,
-                    value: _activateNow,
-                    onChanged: (v) => setState(() => _activateNow = v),
+                      if (_activateNow) ...[
+                        const Divider(height: 1, color: AppColors.border),
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ChoiceChip(
+                                      label: const Center(
+                                        child: Text('شروع از امروز'),
+                                      ),
+                                      selected: !_startedInPast,
+                                      onSelected: (_) => setState(
+                                        () => _startedInPast = false,
+                                      ),
+                                      selectedColor: AppColors.turquoiseSoft,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: ChoiceChip(
+                                      label: const Center(
+                                        child: Text('قبلاً شروع کرده‌ام'),
+                                      ),
+                                      selected: _startedInPast,
+                                      onSelected: (_) => setState(
+                                        () => _startedInPast = true,
+                                      ),
+                                      selectedColor: AppColors.goldSoft,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (_startedInPast) ...[
+                                const SizedBox(height: 10),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () async {
+                                    final picked =
+                                        await showJalaliDatePickerDialog(
+                                      context,
+                                      initialDateKey: _pastStartKey,
+                                      maxDateKey: JalaliUtils.todayKey(),
+                                    );
+                                    if (picked != null) {
+                                      setState(() => _pastStartKey = picked);
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 11,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.goldSoft.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: AppColors.gold),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.calendar_today_rounded,
+                                          size: 17,
+                                          color: AppColors.gold,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'تاریخ شروع: ${JalaliUtils.formatFull(_pastStartKey)}',
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                        const Text(
+                                          'تغییر',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.turquoise,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],
@@ -214,9 +322,15 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
                     specialBite: _specialCtrl.text.trim(),
                     emergencyBite: _emergencyCtrl.text.trim(),
                     activateImmediately: _activateNow,
+                    pastStartDateKey:
+                        (_activateNow && _startedInPast) ? _pastStartKey : null,
                   ));
                 },
-                child: Text(isEdit ? 'ذخیره تغییرات' : 'ثبت در جدول الف'),
+                child: Text(isEdit
+                    ? 'ذخیره تغییرات'
+                    : (_activateNow && _startedInPast
+                        ? 'ادامه و ثبت سابقه گذشته'
+                        : 'ثبت در جدول الف')),
               ),
             ],
           ),

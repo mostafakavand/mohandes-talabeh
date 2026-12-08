@@ -23,8 +23,10 @@ class StatsTab extends StatelessWidget {
     final completedChellesTotal = controller.cycles
         .where((c) => c.status == CycleStatus.completed)
         .length;
-    final brokenTotal =
-        controller.cycles.where((c) => c.status == CycleStatus.broken).length;
+    final brokenTotal = controller.cycles
+            .where((c) => c.status == CycleStatus.broken)
+            .length +
+        controller.habits.fold<int>(0, (sum, h) => sum + h.initialFailures);
 
     var smallCount = 0;
     var specialCount = 0;
@@ -129,8 +131,9 @@ class StatsTab extends StatelessWidget {
                 .where((c) => c.status == CycleStatus.completed)
                 .length;
             final failures = habitCycles
-                .where((c) => c.status == CycleStatus.broken)
-                .length;
+                    .where((c) => c.status == CycleStatus.broken)
+                    .length +
+                habit.initialFailures;
 
             final completedDaysInActive = active?.id == null
                 ? 0

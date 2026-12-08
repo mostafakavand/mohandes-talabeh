@@ -8,7 +8,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const _dbName = 'chelle_habits.db';
-  static const _dbVersion = 2;
+  static const _dbVersion = 3;
 
   Database? _db;
 
@@ -38,7 +38,8 @@ class DatabaseHelper {
             emergency_bite TEXT NOT NULL,
             created_at TEXT NOT NULL,
             is_archived INTEGER NOT NULL DEFAULT 0,
-            next_chelle_pending INTEGER NOT NULL DEFAULT 0
+            next_chelle_pending INTEGER NOT NULL DEFAULT 0,
+            initial_failures INTEGER NOT NULL DEFAULT 0
           )
         ''');
 
@@ -55,6 +56,7 @@ class DatabaseHelper {
             special_bite TEXT NOT NULL,
             emergency_bite TEXT NOT NULL,
             created_at TEXT NOT NULL,
+            baseline_day INTEGER NOT NULL DEFAULT 1,
             FOREIGN KEY (habit_id) REFERENCES habits (id) ON DELETE CASCADE
           )
         ''');
@@ -90,6 +92,18 @@ class DatabaseHelper {
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await _createV2Tables(db);
+        }
+        if (oldVersion < 3) {
+          try {
+            await db.execute(
+              'ALTER TABLE habits ADD COLUMN initial_failures INTEGER NOT NULL DEFAULT 0',
+            );
+          } catch (_) {}
+          try {
+            await db.execute(
+              'ALTER TABLE chelle_cycles ADD COLUMN baseline_day INTEGER NOT NULL DEFAULT 1',
+            );
+          } catch (_) {}
         }
       },
     );
@@ -427,6 +441,7 @@ class DatabaseHelper {
           'created_at': h['created_at'],
           'is_archived': h['is_archived'] ?? 0,
           'next_chelle_pending': h['next_chelle_pending'] ?? 0,
+          'initial_failures': h['initial_failures'] ?? 0,
         });
       }
 
@@ -443,6 +458,7 @@ class DatabaseHelper {
           'special_bite': c['special_bite'],
           'emergency_bite': c['emergency_bite'],
           'created_at': c['created_at'],
+          'baseline_day': c['baseline_day'] ?? 1,
         });
       }
 

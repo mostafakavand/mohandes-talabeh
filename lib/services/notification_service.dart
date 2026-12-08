@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../utils/jalali_utils.dart';
+import 'chelle_engine.dart';
 
 class NotificationPermissionStatus {
   final bool notificationGranted;
@@ -237,10 +238,11 @@ class NotificationService {
     }
   }
 
-  /// زمان‌بندی اعلان تحلیل روز ۱۰، ۲۰ و ۳۰ چله برای هر عادت فعال
+  /// زمان‌بندی اعلان تحلیل دوره‌ای (پیش‌فرض روزهای ۱۰، ۲۰، ۳۰ و ۴۰ چله) برای هر عادت فعال
   Future<void> scheduleMilestoneNotifications(
-    List<HabitCycleProgress> activeList,
-  ) async {
+    List<HabitCycleProgress> activeList, {
+    int intervalDays = 10,
+  }) async {
     await init();
     final pending = await _plugin.pendingNotificationRequests();
     for (final req in pending) {
@@ -253,6 +255,7 @@ class NotificationService {
     if (!perms.notificationGranted) return;
 
     final now = tz.TZDateTime.now(tz.local);
+    final milestones = ChelleEngine.milestoneDaysForInterval(intervalDays);
     final modes = perms.exactAlarmGranted
         ? [
             AndroidScheduleMode.alarmClock,
@@ -265,7 +268,10 @@ class NotificationService {
       final cycleId = item.cycle.id;
       if (cycleId == null) continue;
 
-      for (final milestone in const [10, 20, 30]) {
+      for (final milestone in milestones) {
+        if (milestone < item.cycle.baselineDay) {
+          continue; // این بازه مربوط به قبل از ثبت عادت در برنامه است
+        }
         final targetKey =
             JalaliUtils.addDays(item.cycle.startDate, milestone - 1);
         final dt = JalaliUtils.parseDateKey(targetKey);
@@ -279,7 +285,7 @@ class NotificationService {
         );
         if (!scheduled.isAfter(now)) continue;
 
-        final notifId = milestoneIdBase + cycleId * 10 + (milestone ~/ 10);
+        final notifId = milestoneIdBase + cycleId * 100 + milestone;
         final milestoneFa = toPersianDigits(milestone);
         final details = NotificationDetails(
           android: AndroidNotificationDetails(
