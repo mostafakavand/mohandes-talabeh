@@ -7,6 +7,9 @@ on:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -43,6 +46,20 @@ jobs:
             fi
           done
 
+      - name: Prepare Release Keystore
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/release.jks
+          else
+            keytool -genkeypair -v \
+              -keystore android/app/release.jks \
+              -storepass chelle1405 \
+              -alias chelle \
+              -keypass chelle1405 \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Chelle App, O=Chelle, C=IR"
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -52,12 +69,37 @@ jobs:
       - name: Run unit tests
         run: flutter test
 
-      - name: Build Release APK
-        run: flutter build apk --release
+      - name: Build Split-ABI Release APKs
+        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/app/outputs/symbols
 
-      - name: Upload APK artifact
+      - name: Rename APKs for direct download
+        run: |
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/chelle-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/app/outputs/flutter-apk/chelle-armeabi-v7a.apk
+          ls -lh build/app/outputs/flutter-apk/*.apk
+
+      - name: Upload arm64-v8a APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: chelle-habits-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: chelle-arm64-apk
+          path: build/app/outputs/flutter-apk/chelle-arm64.apk
           retention-days: 30
+
+      - name: Upload armeabi-v7a APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chelle-armeabi-v7a-apk
+          path: build/app/outputs/flutter-apk/chelle-armeabi-v7a.apk
+          retention-days: 30
+
+      - name: Publish direct APK files to GitHub Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete latest --yes || true
+          gh release create latest \
+            build/app/outputs/flutter-apk/chelle-arm64.apk \
+            build/app/outputs/flutter-apk/chelle-armeabi-v7a.apk \
+            --title "Chelle App - Latest Android APK" \
+            --notes "فایل نصبی سبک برای اندروید: برای گوشی‌های جدید (از جمله اندروید ۱۳) فایل chelle-arm64.apk را مستقیم دانلود و نصب کنید."

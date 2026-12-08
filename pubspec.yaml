@@ -1,7 +1,7 @@
 name: chelle_habits
 description: اپلیکیشن عادت‌سازی چله‌محور با جدول الف، سهمیه لقمه‌ها، تقویم شمسی و آمار پیشرفته
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
