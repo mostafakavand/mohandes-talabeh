@@ -1139,8 +1139,9 @@ class _PendingResetDialogState extends State<_PendingResetDialog> {
       dateKey: targetDate,
       biteType: type,
     );
+    if (!mounted) return;
     if (!res.ok) {
-      if (context.mounted && res.error != null) {
+      if (res.error != null) {
         showAppToast(context, res.error!, isError: true);
       }
       return;
@@ -1150,7 +1151,7 @@ class _PendingResetDialogState extends State<_PendingResetDialog> {
       _remainingDates.removeAt(0);
     });
 
-    if (_remainingDates.isEmpty && mounted) {
+    if (_remainingDates.isEmpty) {
       Navigator.of(context).pop();
     }
   }
