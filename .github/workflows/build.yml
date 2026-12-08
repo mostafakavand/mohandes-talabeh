@@ -102,4 +102,4 @@ jobs:
             build/app/outputs/flutter-apk/mohandes-talabeh-arm64.apk \
             build/app/outputs/flutter-apk/mohandes-talabeh-armeabi-v7a.apk \
             --title "مهندس طلبه $TAG" \
-            --notes "انتشار رسمی نسخه $VERSION اپلیکیشن مهندس طلبه. برای گوشی‌های جدید (از جمله اندروید ۱۳) فایل mohandes-talabeh-arm64.apk را دانلود و نصب کنید."
+            --notes-file RELEASE_NOTES.md
