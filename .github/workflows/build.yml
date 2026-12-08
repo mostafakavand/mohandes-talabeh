@@ -1,4 +1,4 @@
-name: Build Manhaj Android APK
+name: Build Mohandes Talabeh Android APK
 
 on:
   push:
@@ -55,7 +55,7 @@ jobs:
               -alias manhaj \
               -keypass manhaj1405 \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Manhaj App, O=Manhaj, C=IR"
+              -dname "CN=Mohandes Talabeh, O=MohandesTalabeh, C=IR"
           fi
 
       - name: Install dependencies
@@ -72,22 +72,22 @@ jobs:
 
       - name: Rename APKs for direct download
         run: |
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/manhaj-arm64.apk
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/app/outputs/flutter-apk/manhaj-armeabi-v7a.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/mohandes-talabeh-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/app/outputs/flutter-apk/mohandes-talabeh-armeabi-v7a.apk
           ls -lh build/app/outputs/flutter-apk/*.apk
 
       - name: Upload arm64-v8a APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: manhaj-arm64-apk
-          path: build/app/outputs/flutter-apk/manhaj-arm64.apk
+          name: mohandes-talabeh-arm64-apk
+          path: build/app/outputs/flutter-apk/mohandes-talabeh-arm64.apk
           retention-days: 30
 
       - name: Upload armeabi-v7a APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: manhaj-armeabi-v7a-apk
-          path: build/app/outputs/flutter-apk/manhaj-armeabi-v7a.apk
+          name: mohandes-talabeh-armeabi-v7a-apk
+          path: build/app/outputs/flutter-apk/mohandes-talabeh-armeabi-v7a.apk
           retention-days: 30
 
       - name: Publish versioned GitHub Release
@@ -97,11 +97,9 @@ jobs:
         run: |
           VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
           TAG="v${VERSION}"
-          gh release delete latest --yes || true
-          git push origin --delete latest || true
           gh release delete "$TAG" --yes || true
           gh release create "$TAG" \
-            build/app/outputs/flutter-apk/manhaj-arm64.apk \
-            build/app/outputs/flutter-apk/manhaj-armeabi-v7a.apk \
-            --title "منهج (Manhaj) $TAG" \
-            --notes "انتشار رسمی نسخه $VERSION اپلیکیشن منهج. برای گوشی‌های جدید (از جمله اندروید ۱۳) فایل manhaj-arm64.apk را دانلود و نصب کنید."
+            build/app/outputs/flutter-apk/mohandes-talabeh-arm64.apk \
+            build/app/outputs/flutter-apk/mohandes-talabeh-armeabi-v7a.apk \
+            --title "مهندس طلبه $TAG" \
+            --notes "انتشار رسمی نسخه $VERSION اپلیکیشن مهندس طلبه. برای گوشی‌های جدید (از جمله اندروید ۱۳) فایل mohandes-talabeh-arm64.apk را دانلود و نصب کنید."

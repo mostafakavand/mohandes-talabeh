@@ -411,7 +411,7 @@ class AppController extends ChangeNotifier {
         .replaceAll('۷', '7')
         .replaceAll('۸', '8')
         .replaceAll('۹', '9');
-    final file = File(p.join(dir.path, 'manhaj_backup_$stamp.json'));
+    final file = File(p.join(dir.path, 'mohandes_talabeh_backup_$stamp.json'));
     await file.writeAsString(jsonData);
 
     settings = settings.copyWith(lastBackupAt: DateTime.now().toIso8601String());
@@ -420,8 +420,8 @@ class AppController extends ChangeNotifier {
 
     await Share.shareXFiles(
       [XFile(file.path, mimeType: 'application/json')],
-      subject: 'پشتیبان اپلیکیشن منهج',
-      text: 'فایل پشتیبان داده‌های منهج',
+      subject: 'پشتیبان اپلیکیشن مهندس طلبه',
+      text: 'فایل پشتیبان داده‌های مهندس طلبه',
     );
     return file.path;
   }

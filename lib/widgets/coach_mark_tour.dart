@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
@@ -47,7 +48,7 @@ List<CoachTourStep> buildManhajTourSteps(TourTargetKeys keys) {
     CoachTourStep(
       tabIndex: 0,
       targetKey: keys.todaySummary,
-      title: 'خوش آمدید به مَنْهَج | داشبورد امروز',
+      title: 'خوش آمدید به مهندس طلبه | داشبورد امروز',
       description:
           'اینجا وضعیت عادت‌های امروز و پیشرفت شما را می‌بینید. با نوار ۷ روزه داخل این کارت می‌توانید بین روزهای اخیر سریع جابجا شوید.',
     ),
@@ -162,11 +163,16 @@ class InteractiveCoachTourOverlay extends StatefulWidget {
 }
 
 class _InteractiveCoachTourOverlayState
-    extends State<InteractiveCoachTourOverlay>
-    with SingleTickerProviderStateMixin {
+    extends State<InteractiveCoachTourOverlay> with TickerProviderStateMixin {
   late final AnimationController _pulseCtrl;
+  late final AnimationController _glideCtrl;
+  late final Animation<double> _glideCurve;
+
   int _stepIndex = 0;
-  Rect? _targetRect;
+  Rect? _fromRect;
+  Rect? _toRect;
+  double _fromCircle = 0.0;
+  double _toCircle = 0.0;
   bool _measuring = false;
 
   @override
@@ -174,18 +180,37 @@ class _InteractiveCoachTourOverlayState
     super.initState();
     _pulseCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1600),
     )..repeat(reverse: true);
+    _glideCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 460),
+    );
+    _glideCurve = CurvedAnimation(
+      parent: _glideCtrl,
+      curve: Curves.easeInOutCubic,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _prepareCurrentStep());
   }
 
   @override
   void dispose() {
     _pulseCtrl.dispose();
+    _glideCtrl.dispose();
     super.dispose();
   }
 
   CoachTourStep get _step => widget.steps[_stepIndex];
+
+  Rect? get _currentAnimatedRect {
+    if (_toRect == null) return _fromRect;
+    if (_fromRect == null) return _toRect;
+    return Rect.lerp(_fromRect, _toRect, _glideCurve.value);
+  }
+
+  double get _currentCircleFactor {
+    return lerpDouble(_fromCircle, _toCircle, _glideCurve.value) ?? _toCircle;
+  }
 
   Future<void> _prepareCurrentStep() async {
     if (!mounted || _measuring) return;
@@ -194,9 +219,9 @@ class _InteractiveCoachTourOverlayState
       final targetTab = _step.tabIndex;
       if (widget.currentTabIndex != targetTab) {
         widget.onSwitchTab(targetTab);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await Future<void>.delayed(const Duration(milliseconds: 280));
       } else {
-        await Future<void>.delayed(const Duration(milliseconds: 80));
+        await Future<void>.delayed(const Duration(milliseconds: 60));
       }
       if (!mounted) return;
 
@@ -205,35 +230,42 @@ class _InteractiveCoachTourOverlayState
         try {
           await Scrollable.ensureVisible(
             ctx,
-            duration: const Duration(milliseconds: 260),
+            duration: const Duration(milliseconds: 340),
             alignment: 0.35,
-            curve: Curves.easeOutCubic,
+            curve: Curves.easeInOutCubic,
           );
-          await Future<void>.delayed(const Duration(milliseconds: 80));
+          await Future<void>.delayed(const Duration(milliseconds: 60));
         } catch (_) {}
       }
       if (!mounted) return;
-      _measureRect();
+      _animateToTargetRect();
     } finally {
       _measuring = false;
     }
   }
 
-  void _measureRect() {
+  Rect? _readTargetRect() {
     final ctx = _step.targetKey.currentContext;
-    if (ctx == null) {
-      setState(() => _targetRect = null);
-      return;
-    }
+    if (ctx == null) return null;
     final renderObj = ctx.findRenderObject();
-    if (renderObj is! RenderBox || !renderObj.hasSize) {
-      setState(() => _targetRect = null);
-      return;
-    }
+    if (renderObj is! RenderBox || !renderObj.hasSize) return null;
     final offset = renderObj.localToGlobal(Offset.zero);
-    final raw = offset & renderObj.size;
-    final padded = raw.inflate(8);
-    setState(() => _targetRect = padded);
+    return (offset & renderObj.size).inflate(8);
+  }
+
+  void _animateToTargetRect() {
+    final nextRect = _readTargetRect();
+    final nextCircle = _step.isCircular ? 1.0 : 0.0;
+    final prevRect = _currentAnimatedRect ?? nextRect;
+    final prevCircle = _currentCircleFactor;
+
+    setState(() {
+      _fromRect = prevRect;
+      _toRect = nextRect;
+      _fromCircle = prevCircle;
+      _toCircle = nextCircle;
+    });
+    _glideCtrl.forward(from: 0);
   }
 
   void _nextStep() {
@@ -243,8 +275,9 @@ class _InteractiveCoachTourOverlayState
       return;
     }
     setState(() {
+      _fromRect = _currentAnimatedRect;
+      _fromCircle = _currentCircleFactor;
       _stepIndex++;
-      _targetRect = null;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _prepareCurrentStep());
   }
@@ -252,8 +285,9 @@ class _InteractiveCoachTourOverlayState
   void _prevStep() {
     if (_stepIndex <= 0) return;
     setState(() {
+      _fromRect = _currentAnimatedRect;
+      _fromCircle = _currentCircleFactor;
       _stepIndex--;
-      _targetRect = null;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _prepareCurrentStep());
   }
@@ -268,36 +302,37 @@ class _InteractiveCoachTourOverlayState
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    final rect = _targetRect;
+    final targetRect = _toRect ?? _fromRect;
     final showTooltipBelow =
-        rect == null ? true : (rect.center.dy < size.height * 0.52);
+        targetRect == null ? true : (targetRect.center.dy < size.height * 0.52);
 
     final double? tooltipTop;
     final double? tooltipBottom;
-    if (rect == null) {
+    if (targetRect == null) {
       tooltipTop = size.height * 0.25;
       tooltipBottom = null;
     } else if (showTooltipBelow) {
-      tooltipTop = (rect.bottom + 18).clamp(40.0, size.height - 250);
+      tooltipTop = (targetRect.bottom + 18).clamp(40.0, size.height - 255);
       tooltipBottom = null;
     } else {
       tooltipTop = null;
-      tooltipBottom = (size.height - rect.top + 18).clamp(40.0, size.height - 250);
+      tooltipBottom =
+          (size.height - targetRect.top + 18).clamp(40.0, size.height - 255);
     }
 
     return Material(
       type: MaterialType.transparency,
       child: Stack(
         children: [
-          // پس‌زمینه تیره همراه با سوراخ اسپات‌لایت و دایره‌های پویای فیروزه‌ای/طلایی
+          // پس‌زمینه تیره همراه با سوراخ اسپات‌لایت و دایره‌های پویای روان
           Positioned.fill(
             child: AnimatedBuilder(
-              animation: _pulseCtrl,
+              animation: Listenable.merge([_pulseCtrl, _glideCtrl]),
               builder: (context, _) {
                 return CustomPaint(
                   painter: _SpotlightPainter(
-                    targetRect: rect,
-                    isCircular: _step.isCircular,
+                    targetRect: _currentAnimatedRect,
+                    circleFactor: _currentCircleFactor,
                     pulseValue: _pulseCtrl.value,
                   ),
                 );
@@ -305,10 +340,10 @@ class _InteractiveCoachTourOverlayState
             ),
           ),
 
-          // ناحیه قابل لمس روی بخش برجسته‌شده (برای تب‌ها یا رفتن به مرحله بعد)
-          if (rect != null)
+          // ناحیه قابل لمس روی بخش برجسته‌شده
+          if (targetRect != null)
             Positioned.fromRect(
-              rect: rect,
+              rect: targetRect,
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onTap: _handleTapOnSpotlight,
@@ -316,14 +351,30 @@ class _InteractiveCoachTourOverlayState
               ),
             ),
 
-          // کارت توضیح مرحله
-          Positioned(
+          // کارت توضیح مرحله با جابجایی نرم
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeInOutCubic,
             left: 16,
             right: 16,
             top: tooltipTop,
             bottom: tooltipBottom,
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
+              duration: const Duration(milliseconds: 300),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, anim) {
+                return FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.04),
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: child,
+                  ),
+                );
+              },
               child: Container(
                 key: ValueKey(_stepIndex),
                 padding: const EdgeInsets.all(18),
@@ -440,12 +491,12 @@ class _InteractiveCoachTourOverlayState
 
 class _SpotlightPainter extends CustomPainter {
   final Rect? targetRect;
-  final bool isCircular;
+  final double circleFactor;
   final double pulseValue;
 
   _SpotlightPainter({
     required this.targetRect,
-    required this.isCircular,
+    required this.circleFactor,
     required this.pulseValue,
   });
 
@@ -459,88 +510,63 @@ class _SpotlightPainter extends CustomPainter {
       return;
     }
 
-    final rect = targetRect!;
-    final holePath = Path();
-    if (isCircular) {
-      final radius = math.max(rect.width, rect.height) / 2 + 4;
-      holePath.addOval(Rect.fromCircle(center: rect.center, radius: radius));
-    } else {
-      holePath.addRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(20)),
-      );
-    }
+    final raw = targetRect!;
+    final squareSide = math.max(raw.width, raw.height) + 8;
+    final circleRect = Rect.fromCenter(
+      center: raw.center,
+      width: squareSide,
+      height: squareSide,
+    );
+    final morphedRect = Rect.lerp(raw, circleRect, circleFactor)!;
+    final cornerRadius =
+        lerpDouble(20.0, squareSide / 2, circleFactor) ?? 20.0;
+
+    final holeRRect = RRect.fromRectAndRadius(
+      morphedRect,
+      Radius.circular(cornerRadius),
+    );
+    final holePath = Path()..addRRect(holeRRect);
 
     final scrim = Path.combine(PathOperation.difference, full, holePath);
     canvas.drawPath(scrim, overlayPaint);
 
-    // رسم دایره‌ها/هاله‌های پویا دور بخش انتخاب‌شده
-    if (isCircular) {
-      final baseRadius = math.max(rect.width, rect.height) / 2 + 4;
-      final r1 = baseRadius + 4 + (pulseValue * 8);
-      final r2 = baseRadius + 11 + (pulseValue * 14);
+    // هاله‌ها و دایره‌های پویای متناسب با شکل هدف
+    final rrect1 = RRect.fromRectAndRadius(
+      morphedRect.inflate(4 + pulseValue * 6),
+      Radius.circular(cornerRadius + 4 + pulseValue * 6),
+    );
+    final rrect2 = RRect.fromRectAndRadius(
+      morphedRect.inflate(10 + pulseValue * 11),
+      Radius.circular(cornerRadius + 10 + pulseValue * 11),
+    );
 
-      canvas.drawCircle(
-        rect.center,
-        baseRadius,
-        Paint()
-          ..color = AppColors.gold
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.6,
-      );
-      canvas.drawCircle(
-        rect.center,
-        r1,
-        Paint()
-          ..color = AppColors.turquoiseLight.withValues(alpha: 0.85 - pulseValue * 0.45)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.2,
-      );
-      canvas.drawCircle(
-        rect.center,
-        r2,
-        Paint()
-          ..color = AppColors.goldSoft.withValues(alpha: 0.65 - pulseValue * 0.45)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6,
-      );
-    } else {
-      final rrectBase = RRect.fromRectAndRadius(rect, const Radius.circular(20));
-      final rrect1 = RRect.fromRectAndRadius(
-        rect.inflate(4 + pulseValue * 6),
-        const Radius.circular(24),
-      );
-      final rrect2 = RRect.fromRectAndRadius(
-        rect.inflate(10 + pulseValue * 10),
-        const Radius.circular(28),
-      );
-
-      canvas.drawRRect(
-        rrectBase,
-        Paint()
-          ..color = AppColors.gold
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4,
-      );
-      canvas.drawRRect(
-        rrect1,
-        Paint()
-          ..color = AppColors.turquoiseLight.withValues(alpha: 0.8 - pulseValue * 0.45)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0,
-      );
-      canvas.drawRRect(
-        rrect2,
-        Paint()
-          ..color = AppColors.goldSoft.withValues(alpha: 0.6 - pulseValue * 0.4)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4,
-      );
-    }
+    canvas.drawRRect(
+      holeRRect,
+      Paint()
+        ..color = AppColors.gold
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+    canvas.drawRRect(
+      rrect1,
+      Paint()
+        ..color =
+            AppColors.turquoiseLight.withValues(alpha: 0.85 - pulseValue * 0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.1,
+    );
+    canvas.drawRRect(
+      rrect2,
+      Paint()
+        ..color = AppColors.goldSoft.withValues(alpha: 0.65 - pulseValue * 0.42)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
   }
 
   @override
   bool shouldRepaint(covariant _SpotlightPainter oldDelegate) =>
       oldDelegate.targetRect != targetRect ||
-      oldDelegate.isCircular != isCircular ||
+      oldDelegate.circleFactor != circleFactor ||
       oldDelegate.pulseValue != pulseValue;
 }

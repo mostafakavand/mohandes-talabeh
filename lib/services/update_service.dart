@@ -7,9 +7,9 @@ import 'package:permission_handler/permission_handler.dart';
 
 class AppVersionInfo {
   AppVersionInfo._();
-  static const String version = '1.1.0';
+  static const String version = '1.2.0';
   static const String repoOwner = 'mostafakavand';
-  static const String repoName = 'manhaj-ahd';
+  static const String repoName = 'mohandes-talabeh';
 }
 
 class UpdateCheckResult {
@@ -82,7 +82,7 @@ class UpdateService {
       );
       final request = await client.getUrl(uri);
       request.headers.set('Accept', 'application/vnd.github+json');
-      request.headers.set('User-Agent', 'Manhaj-App/${AppVersionInfo.version}');
+      request.headers.set('User-Agent', 'MohandesTalabeh-App/${AppVersionInfo.version}');
 
       final response = await request.close();
       final body = await response.transform(utf8.decoder).join();
@@ -185,7 +185,7 @@ class UpdateService {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 25);
     try {
       final request = await client.getUrl(Uri.parse(url));
-      request.headers.set('User-Agent', 'Manhaj-App/${AppVersionInfo.version}');
+      request.headers.set('User-Agent', 'MohandesTalabeh-App/${AppVersionInfo.version}');
       final response = await request.close();
       if (response.statusCode != 200) {
         return (

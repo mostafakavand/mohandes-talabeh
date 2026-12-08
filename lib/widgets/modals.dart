@@ -6,6 +6,7 @@ import '../services/update_service.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/jalali_utils.dart';
+import 'app_toast.dart';
 
 /// ۱. پنجره شناور تنظیمات (باز شدن از چرخ‌دنده گوشه بالا)
 Future<void> showFloatingSettingsDialog(
@@ -207,15 +208,17 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                           width: double.infinity,
                           child: OutlinedButton.icon(
                             onPressed: () async {
-                              final messenger = ScaffoldMessenger.of(context);
                               final res = await NotificationService.instance
                                   .showTestNotification();
                               await widget.controller.refreshPermissions();
                               if (res.ok) {
                                 await widget.controller.rescheduleNotifications();
                               }
-                              messenger.showSnackBar(
-                                SnackBar(content: Text(res.message)),
+                              if (!context.mounted) return;
+                              showAppToast(
+                                context,
+                                res.message,
+                                isError: !res.ok,
                               );
                             },
                             icon: const Icon(Icons.send_rounded, size: 17),
@@ -382,16 +385,16 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                                           ),
                                         );
                                         if (confirmed != true) return;
-                                        if (!context.mounted) return;
-                                        final messenger =
-                                            ScaffoldMessenger.of(context);
                                         setState(() => _busy = true);
                                         final res = await widget.controller
                                             .pickAndRestoreBackup();
-                                        if (mounted) {
-                                          setState(() => _busy = false);
-                                          messenger.showSnackBar(
-                                            SnackBar(content: Text(res.message)),
+                                        if (!mounted) return;
+                                        setState(() => _busy = false);
+                                        if (context.mounted) {
+                                          showAppToast(
+                                            context,
+                                            res.message,
+                                            isError: !res.ok,
                                           );
                                         }
                                       },
@@ -494,33 +497,31 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
   }
 
   Future<void> _handleCheckUpdate(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _checkingUpdate = true);
     final result = await UpdateService.instance.checkForUpdates();
     if (!mounted) return;
     setState(() => _checkingUpdate = false);
+    if (!context.mounted) return;
 
     if (!result.success) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(result.errorMessage ?? 'خطا در بررسی بروزرسانی')),
+      showAppToast(
+        context,
+        result.errorMessage ?? 'خطا در بررسی بروزرسانی',
+        isError: true,
       );
       return;
     }
 
     if (!result.hasUpdate || result.downloadUrl == null) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            toPersianDigits(
-              'شما از آخرین نسخه منهج (${result.currentVersion}) استفاده می‌کنید.',
-            ),
-          ),
+      showAppToast(
+        context,
+        toPersianDigits(
+          'شما از آخرین نسخه مهندس طلبه (${result.currentVersion}) استفاده می‌کنید.',
         ),
       );
       return;
     }
 
-    if (!context.mounted) return;
     final sizeMb = result.assetSizeBytes != null
         ? (result.assetSizeBytes! / (1024 * 1024)).toStringAsFixed(1)
         : '';
@@ -529,7 +530,7 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          toPersianDigits('نسخه جدید منهج (${result.latestVersion}) آماده است'),
+          toPersianDigits('نسخه جدید مهندس طلبه (${result.latestVersion}) آماده است'),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -613,7 +614,7 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
 
     final dlRes = await UpdateService.instance.downloadAndInstallApk(
       url: result.downloadUrl!,
-      fileName: result.assetName ?? 'manhaj-update.apk',
+      fileName: result.assetName ?? 'mohandes-talabeh-update.apk',
       onProgress: (p) {
         progress = p;
         setDialogState?.call(() {});
@@ -622,7 +623,9 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
 
     if (mounted) {
       rootNav.pop();
-      messenger.showSnackBar(SnackBar(content: Text(dlRes.message)));
+      if (context.mounted) {
+        showAppToast(context, dlRes.message, isError: !dlRes.ok);
+      }
     }
   }
 }
@@ -1137,10 +1140,8 @@ class _PendingResetDialogState extends State<_PendingResetDialog> {
       biteType: type,
     );
     if (!res.ok) {
-      if (mounted && res.error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res.error!)),
-        );
+      if (context.mounted && res.error != null) {
+        showAppToast(context, res.error!, isError: true);
       }
       return;
     }

@@ -19,7 +19,7 @@ class ChelleApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'منهج',
+      title: 'مهندس طلبه',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),
       locale: const Locale('fa', 'IR'),

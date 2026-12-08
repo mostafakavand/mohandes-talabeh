@@ -230,7 +230,7 @@ class DatabaseHelper {
     final settings = await getSettings();
 
     final payload = {
-      'app': 'manhaj_ahd',
+      'app': 'mohandes_talabeh',
       'backup_version': 1,
       'exported_at': DateTime.now().toIso8601String(),
       'settings': settings.toJson(),
@@ -247,11 +247,15 @@ class DatabaseHelper {
       throw const FormatException('فرمت فایل پشتیبان معتبر نیست.');
     }
     final appId = decoded['app'];
-    if ((appId != 'manhaj_ahd' && appId != 'chelle_habits') ||
+    if ((appId != 'mohandes_talabeh' &&
+            appId != 'manhaj_ahd' &&
+            appId != 'chelle_habits') ||
         decoded['habits'] is! List ||
         decoded['chelle_cycles'] is! List ||
         decoded['habit_logs'] is! List) {
-      throw const FormatException('ساختار فایل پشتیبان متعلق به برنامه منهج نیست.');
+      throw const FormatException(
+        'ساختار فایل پشتیبان متعلق به برنامه مهندس طلبه نیست.',
+      );
     }
 
     final habits = (decoded['habits'] as List).cast<Map<String, dynamic>>();

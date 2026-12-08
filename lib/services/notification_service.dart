@@ -29,8 +29,8 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   static const int dailyReminderId = 1040;
-  static const String channelId = 'manhaj_daily_reminder_v1';
-  static const String channelName = 'یادآور شبانه منهج';
+  static const String channelId = 'mohandes_talabeh_daily_v1';
+  static const String channelName = 'یادآور شبانه مهندس طلبه';
   static const String channelDesc =
       'یادآوری روزانه برای ثبت وضعیت لقمه‌های عادت‌های چله';
 
@@ -195,8 +195,8 @@ class NotificationService {
       try {
         await _plugin.zonedSchedule(
           dailyReminderId,
-          'یادآور منهج | ثبت عادت‌های امشب',
-          'قبل از پایان شب عهد امروزت رو ثبت کن 🌙',
+          'یادآور مهندس طلبه | ثبت عادت‌های امشب',
+          'قبل از پایان شب وضعیت عادت‌های امروزت رو ثبت کن 🌙',
           scheduled,
           details,
           androidScheduleMode: mode,
@@ -240,8 +240,8 @@ class NotificationService {
     try {
       await _plugin.show(
         9999,
-        'اعلان آزمایشی منهج',
-        'سیستم یادآور شبانه منهج فعال است و هر شب سر ساعت مشخص‌شده یادآوری می‌کند.',
+        'اعلان آزمایشی مهندس طلبه',
+        'سیستم یادآور شبانه مهندس طلبه فعال است و هر شب سر ساعت مشخص‌شده یادآوری می‌کند.',
         const NotificationDetails(android: androidDetails),
       );
       return (ok: true, message: 'اعلان آزمایشی ارسال شد.');

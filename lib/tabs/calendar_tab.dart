@@ -5,6 +5,7 @@ import '../services/chelle_engine.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/jalali_utils.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/modals.dart';
 
 class CalendarTab extends StatefulWidget {
@@ -406,9 +407,7 @@ class _CalendarTabState extends State<CalendarTab> {
     );
     if (!context.mounted) return;
     if (!res.ok && res.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(res.error!)),
-      );
+      showAppToast(context, res.error!, isError: true);
     } else if (res.completedCycle != null) {
       await showNextChelleSetupDialog(
         context,

@@ -162,13 +162,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'مَنْهَج',
+                                  'مهندس طلبه',
                                   style: Theme.of(context)
                                       .textTheme
                                       .headlineMedium,
                                 ),
                                 Text(
-                                  'مسیر روشن عادت‌سازی چهل‌روزه (چله)',
+                                  'سلوک چهل‌روزه و نظم عادت‌ها',
                                   style: Theme.of(context)
                                       .textTheme
                                       .bodyMedium
