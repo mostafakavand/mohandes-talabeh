@@ -6,6 +6,7 @@ import '../tabs/table_a_tab.dart';
 import '../tabs/today_tab.dart';
 import '../theme/app_theme.dart';
 import '../widgets/modals.dart';
+import '../widgets/onboarding_dialog.dart';
 
 class HomeScreen extends StatefulWidget {
   final AppController controller;
@@ -53,6 +54,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_checkingDialogs || !mounted) return;
     _checkingDialogs = true;
     try {
+      if (!widget.controller.settings.onboardingCompleted) {
+        await showOnboardingGuideDialog(context);
+        await widget.controller.markOnboardingCompleted();
+      }
+      if (!mounted) return;
       if (!_permissionDialogShownThisLaunch &&
           !widget.controller.permissionStatus.isEssentialReady) {
         _permissionDialogShownThisLaunch = true;
@@ -114,23 +120,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                   child: Row(
                     children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [AppColors.turquoise, AppColors.lapis],
-                            begin: Alignment.topRight,
-                            end: Alignment.bottomLeft,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          Icons.auto_awesome_mosaic_rounded,
-                          color: AppColors.goldSoft,
-                          size: 22,
-                        ),
-                      ),
+                      const ChelleLogoMark(size: 42),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(

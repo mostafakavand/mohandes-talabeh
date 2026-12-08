@@ -65,6 +65,21 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> rescheduleNotifications() async {
+    await _notifications.scheduleDailyReminder(
+      enabled: settings.notificationEnabled,
+      hour: settings.notificationHour,
+      minute: settings.notificationMinute,
+    );
+  }
+
+  Future<void> markOnboardingCompleted() async {
+    if (settings.onboardingCompleted) return;
+    settings = settings.copyWith(onboardingCompleted: true);
+    await _db.saveSettings(settings);
+    notifyListeners();
+  }
+
   // -------------------- محاسبات چله --------------------
 
   List<HabitCycleProgress> get activeProgressList {

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -28,7 +29,7 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   static const int dailyReminderId = 1040;
-  static const String channelId = 'chelle_daily_reminder_v1';
+  static const String channelId = 'chelle_daily_reminder_v2';
   static const String channelName = 'یادآور شبانه چله';
   static const String channelDesc =
       'یادآوری روزانه برای ثبت وضعیت لقمه‌های عادت‌های چله';
@@ -51,8 +52,7 @@ class NotificationService {
       } catch (_) {}
     }
 
-    const androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings('ic_stat_chelle');
     const initSettings = InitializationSettings(android: androidSettings);
 
     await _plugin.initialize(initSettings);
@@ -82,8 +82,18 @@ class NotificationService {
       );
     }
 
-    final notifGranted = await Permission.notification.isGranted;
-    final exactGranted = await Permission.scheduleExactAlarm.isGranted;
+    await init();
+    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+
+    final nativeNotif = await androidImpl?.areNotificationsEnabled();
+    final permNotif = await Permission.notification.isGranted;
+    final notifGranted = nativeNotif ?? permNotif;
+
+    final nativeExact = await androidImpl?.canScheduleExactNotifications();
+    final permExact = await Permission.scheduleExactAlarm.isGranted;
+    final exactGranted = nativeExact ?? permExact;
+
     final batteryIgnored =
         await Permission.ignoreBatteryOptimizations.isGranted;
 
@@ -95,6 +105,7 @@ class NotificationService {
   }
 
   Future<bool> requestNotificationPermission() async {
+    await init();
     final androidImpl = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     if (androidImpl != null) {
@@ -106,10 +117,13 @@ class NotificationService {
   }
 
   Future<bool> requestExactAlarmPermission() async {
+    await init();
     final androidImpl = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     if (androidImpl != null) {
       await androidImpl.requestExactAlarmsPermission();
+      final canExact = await androidImpl.canScheduleExactNotifications();
+      if (canExact == true) return true;
     } else {
       await Permission.scheduleExactAlarm.request();
     }
@@ -135,6 +149,11 @@ class NotificationService {
 
     if (!enabled) return;
 
+    final perms = await checkPermissions();
+    if (!perms.notificationGranted) {
+      return;
+    }
+
     final now = tz.TZDateTime.now(tz.local);
     var scheduled = tz.TZDateTime(
       tz.local,
@@ -148,15 +167,12 @@ class NotificationService {
       scheduled = scheduled.add(const Duration(days: 1));
     }
 
-    final exactAllowed = await Permission.scheduleExactAlarm.isGranted;
-    final mode = exactAllowed
-        ? AndroidScheduleMode.exactAllowWhileIdle
-        : AndroidScheduleMode.inexactAllowWhileIdle;
-
     const androidDetails = AndroidNotificationDetails(
       channelId,
       channelName,
       channelDescription: channelDesc,
+      icon: 'ic_stat_chelle',
+      color: Color(0xFF0D7377),
       importance: Importance.max,
       priority: Priority.high,
       enableVibration: true,
@@ -165,34 +181,72 @@ class NotificationService {
         'وقت ثبت عادت‌های چله امروزت رسیده! قبل از ساعت ۱۲ شب وضعیت لقمه‌های کوچک، ویژه یا اضطراری رو ثبت کن.',
       ),
     );
+    const details = NotificationDetails(android: androidDetails);
 
-    await _plugin.zonedSchedule(
-      dailyReminderId,
-      'یادآور چله | ثبت عادت‌های امشب',
-      'قبل از پایان شب وضعیت عادت‌های امروزت رو ثبت کن 🌙',
-      scheduled,
-      const NotificationDetails(android: androidDetails),
-      androidScheduleMode: mode,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: DateTimeComponents.time,
-    );
+    final modes = perms.exactAlarmGranted
+        ? [
+            AndroidScheduleMode.alarmClock,
+            AndroidScheduleMode.exactAllowWhileIdle,
+            AndroidScheduleMode.inexactAllowWhileIdle,
+          ]
+        : [AndroidScheduleMode.inexactAllowWhileIdle];
+
+    for (final mode in modes) {
+      try {
+        await _plugin.zonedSchedule(
+          dailyReminderId,
+          'یادآور چله | ثبت عادت‌های امشب',
+          'قبل از پایان شب وضعیت عادت‌های امروزت رو ثبت کن 🌙',
+          scheduled,
+          details,
+          androidScheduleMode: mode,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.time,
+        );
+        return;
+      } catch (e) {
+        debugPrint('zonedSchedule failed with $mode: $e');
+      }
+    }
   }
 
-  Future<void> showTestNotification() async {
+  Future<({bool ok, String message})> showTestNotification() async {
     await init();
+    final perms = await checkPermissions();
+    if (!perms.notificationGranted) {
+      final granted = await requestNotificationPermission();
+      if (!granted) {
+        return (
+          ok: false,
+          message:
+              'مجوز نمایش اعلان داده نشده است. از بخش دسترسی‌ها اعلان را فعال کنید.',
+        );
+      }
+    }
+
     const androidDetails = AndroidNotificationDetails(
       channelId,
       channelName,
       channelDescription: channelDesc,
+      icon: 'ic_stat_chelle',
+      color: Color(0xFF0D7377),
       importance: Importance.max,
       priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
     );
-    await _plugin.show(
-      9999,
-      'اعلان آزمایشی چله',
-      'سیستم یادآور شبانه آماده است و سر ساعت مشخص‌شده به شما یادآوری می‌کند.',
-      const NotificationDetails(android: androidDetails),
-    );
+
+    try {
+      await _plugin.show(
+        9999,
+        'اعلان آزمایشی چله',
+        'سیستم یادآور شبانه فعال است و هر شب سر ساعت مشخص‌شده یادآوری می‌کند.',
+        const NotificationDetails(android: androidDetails),
+      );
+      return (ok: true, message: 'اعلان آزمایشی ارسال شد.');
+    } catch (e) {
+      return (ok: false, message: 'خطا در ارسال اعلان: $e');
+    }
   }
 }

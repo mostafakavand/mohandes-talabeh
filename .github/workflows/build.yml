@@ -31,20 +31,13 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Prepare Android Gradle wrapper & fallback launcher icons
+      - name: Prepare Android Gradle wrapper
         run: |
           flutter create --platforms=android --org ir.chelle.app --project-name chelle_habits /tmp/tpl
           cp /tmp/tpl/android/gradlew android/gradlew
           cp /tmp/tpl/android/gradlew.bat android/gradlew.bat
           cp /tmp/tpl/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
           chmod +x android/gradlew
-          for dir in /tmp/tpl/android/app/src/main/res/mipmap-*; do
-            base=$(basename "$dir")
-            if [ "$base" != "mipmap-anydpi-v26" ]; then
-              mkdir -p "android/app/src/main/res/$base"
-              cp -n "$dir"/* "android/app/src/main/res/$base/" || true
-            fi
-          done
 
       - name: Prepare Release Keystore
         run: |

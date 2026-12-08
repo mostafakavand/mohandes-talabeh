@@ -5,6 +5,7 @@ import '../services/notification_service.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/jalali_utils.dart';
+import 'onboarding_dialog.dart';
 
 /// ۱. پنجره شناور تنظیمات (باز شدن از چرخ‌دنده گوشه بالا)
 Future<void> showFloatingSettingsDialog(
@@ -197,15 +198,16 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                           width: double.infinity,
                           child: OutlinedButton.icon(
                             onPressed: () async {
-                              await NotificationService.instance
+                              final messenger = ScaffoldMessenger.of(context);
+                              final res = await NotificationService.instance
                                   .showTestNotification();
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('اعلان آزمایشی ارسال شد.'),
-                                  ),
-                                );
+                              await widget.controller.refreshPermissions();
+                              if (res.ok) {
+                                await widget.controller.rescheduleNotifications();
                               }
+                              messenger.showSnackBar(
+                                SnackBar(content: Text(res.message)),
+                              );
                             },
                             icon: const Icon(Icons.send_rounded, size: 17),
                             label: const Text('ارسال اعلان آزمایشی همین الان'),
@@ -243,6 +245,7 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                             await NotificationService.instance
                                 .requestNotificationPermission();
                             await widget.controller.refreshPermissions();
+                            await widget.controller.rescheduleNotifications();
                           },
                         ),
                         const SizedBox(height: 8),
@@ -253,6 +256,7 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                             await NotificationService.instance
                                 .requestExactAlarmPermission();
                             await widget.controller.refreshPermissions();
+                            await widget.controller.rescheduleNotifications();
                           },
                         ),
                         const SizedBox(height: 8),
@@ -263,6 +267,7 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                             await NotificationService.instance
                                 .requestIgnoreBatteryOptimizations();
                             await widget.controller.refreshPermissions();
+                            await widget.controller.rescheduleNotifications();
                           },
                         ),
                         const SizedBox(height: 10),
@@ -390,6 +395,17 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                         ),
                       ],
                     ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      showOnboardingGuideDialog(context);
+                    },
+                    icon: const Icon(Icons.help_outline_rounded, size: 19),
+                    label: const Text('مشاهده راهنمای کار با برنامه'),
                   ),
                 ],
               ),
@@ -532,6 +548,7 @@ class _PermissionGuideDialog extends StatelessWidget {
                       await NotificationService.instance
                           .requestNotificationPermission();
                       await controller.refreshPermissions();
+                      await controller.rescheduleNotifications();
                     },
                   ),
                   const SizedBox(height: 10),
@@ -546,6 +563,7 @@ class _PermissionGuideDialog extends StatelessWidget {
                       await NotificationService.instance
                           .requestExactAlarmPermission();
                       await controller.refreshPermissions();
+                      await controller.rescheduleNotifications();
                     },
                   ),
                   const SizedBox(height: 10),
@@ -560,6 +578,7 @@ class _PermissionGuideDialog extends StatelessWidget {
                       await NotificationService.instance
                           .requestIgnoreBatteryOptimizations();
                       await controller.refreshPermissions();
+                      await controller.rescheduleNotifications();
                     },
                   ),
                   const SizedBox(height: 16),

@@ -316,12 +316,14 @@ class AppSettings {
   final int notificationHour;
   final int notificationMinute;
   final String? lastBackupAt;
+  final bool onboardingCompleted;
 
   const AppSettings({
     this.notificationEnabled = true,
     this.notificationHour = 22,
     this.notificationMinute = 0,
     this.lastBackupAt,
+    this.onboardingCompleted = false,
   });
 
   AppSettings copyWith({
@@ -330,6 +332,7 @@ class AppSettings {
     int? notificationMinute,
     String? lastBackupAt,
     bool clearLastBackupAt = false,
+    bool? onboardingCompleted,
   }) {
     return AppSettings(
       notificationEnabled: notificationEnabled ?? this.notificationEnabled,
@@ -337,6 +340,7 @@ class AppSettings {
       notificationMinute: notificationMinute ?? this.notificationMinute,
       lastBackupAt:
           clearLastBackupAt ? null : (lastBackupAt ?? this.lastBackupAt),
+      onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
     );
   }
 
@@ -345,6 +349,7 @@ class AppSettings {
         'notification_hour': notificationHour,
         'notification_minute': notificationMinute,
         'last_backup_at': lastBackupAt,
+        'onboarding_completed': onboardingCompleted,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -352,6 +357,7 @@ class AppSettings {
         notificationHour: (json['notification_hour'] as int?) ?? 22,
         notificationMinute: (json['notification_minute'] as int?) ?? 0,
         lastBackupAt: json['last_backup_at'] as String?,
+        onboardingCompleted: (json['onboarding_completed'] as bool?) ?? false,
       );
 }
 

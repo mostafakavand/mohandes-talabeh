@@ -251,6 +251,101 @@ class ShamsehPatternPainter extends CustomPainter {
       oldDelegate.color != color || oldDelegate.strokeWidth != strokeWidth;
 }
 
+/// لوگوی هندسی اختصاصی «چله» (شمسه هشت‌پر و هلال ماه)
+class ChelleLogoMark extends StatelessWidget {
+  final double size;
+
+  const ChelleLogoMark({super.key, this.size = 42});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.turquoise, AppColors.lapis],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(size * 0.32),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.turquoise.withValues(alpha: 0.25),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: CustomPaint(
+        painter: const _LogoMarkPainter(),
+      ),
+    );
+  }
+}
+
+class _LogoMarkPainter extends CustomPainter {
+  const _LogoMarkPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final starR = size.width * 0.34;
+    final strokeW = (size.width * 0.042).clamp(1.3, 3.0);
+
+    void drawSquare(double angleRad, Color color) {
+      final paint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeW;
+      final path = Path();
+      for (var i = 0; i < 4; i++) {
+        final a = angleRad + i * (math.pi / 2);
+        final pt = Offset(
+          center.dx + starR * math.cos(a),
+          center.dy + starR * math.sin(a),
+        );
+        if (i == 0) {
+          path.moveTo(pt.dx, pt.dy);
+        } else {
+          path.lineTo(pt.dx, pt.dy);
+        }
+      }
+      path.close();
+      canvas.drawPath(path, paint);
+    }
+
+    drawSquare(math.pi / 4, AppColors.background);
+    drawSquare(0, const Color(0xFFE2B25C));
+
+    final innerR = starR * 0.46;
+    canvas.drawCircle(
+      center,
+      innerR,
+      Paint()..color = AppColors.turquoiseLight,
+    );
+    canvas.drawCircle(
+      center,
+      innerR,
+      Paint()
+        ..color = const Color(0xFFE2B25C)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeW * 0.65,
+    );
+
+    final moonR = innerR * 0.6;
+    canvas.drawCircle(center, moonR, Paint()..color = AppColors.background);
+    canvas.drawCircle(
+      Offset(center.dx + moonR * 0.36, center.dy - moonR * 0.14),
+      moonR * 0.8,
+      Paint()..color = AppColors.turquoiseLight,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 /// جداکننده ظریف گره‌چینی برای زیرعنوان‌ها
 class PersianOrnamentDivider extends StatelessWidget {
   final Color color;
