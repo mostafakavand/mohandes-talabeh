@@ -368,13 +368,15 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                                           ),
                                         );
                                         if (confirmed != true) return;
+                                        if (!context.mounted) return;
+                                        final messenger =
+                                            ScaffoldMessenger.of(context);
                                         setState(() => _busy = true);
                                         final res = await widget.controller
                                             .pickAndRestoreBackup();
                                         if (mounted) {
                                           setState(() => _busy = false);
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
+                                          messenger.showSnackBar(
                                             SnackBar(content: Text(res.message)),
                                           );
                                         }

@@ -78,12 +78,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _checkResetsAndNextChelles() async {
     while (mounted) {
       final resets = widget.controller.pendingResets;
-      if (resets.isEmpty) break;
+      if (resets.isEmpty || !context.mounted) break;
       await showPendingResetDialog(context, widget.controller, resets.first);
     }
     while (mounted) {
       final nexts = widget.controller.pendingNextChelles;
-      if (nexts.isEmpty) break;
+      if (nexts.isEmpty || !context.mounted) break;
       await showNextChelleSetupDialog(context, widget.controller, nexts.first);
     }
   }

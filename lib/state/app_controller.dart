@@ -9,8 +9,8 @@ import '../data/database_helper.dart';
 import '../models/models.dart';
 import '../utils/jalali_utils.dart';
 import '../utils/list_ext.dart';
-import 'chelle_engine.dart';
-import 'notification_service.dart';
+import '../services/chelle_engine.dart';
+import '../services/notification_service.dart';
 
 class AppController extends ChangeNotifier {
   final DatabaseHelper _db = DatabaseHelper.instance;

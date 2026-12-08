@@ -147,7 +147,7 @@ class _LegendItem extends StatelessWidget {
           ),
         ),
         Text(
-          toPersianDigits('$count (${pct}٪)'),
+          toPersianDigits('$count ($pct٪)'),
           style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
