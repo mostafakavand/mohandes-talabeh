@@ -7,6 +7,7 @@ import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/jalali_utils.dart';
 import 'app_toast.dart';
+import 'jalali_date_picker.dart';
 
 /// ۱. پنجره شناور تنظیمات (باز شدن از چرخ‌دنده گوشه بالا)
 Future<void> showFloatingSettingsDialog(
@@ -49,9 +50,7 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
       builder: (context, _) {
         final s = widget.controller.settings;
         final perms = widget.controller.permissionStatus;
-        final timeLabel = toPersianDigits(
-          '${s.notificationHour.toString().padLeft(2, '0')}:${s.notificationMinute.toString().padLeft(2, '0')}',
-        );
+        final reminders = widget.controller.reminders;
 
         return Dialog(
           backgroundColor: AppColors.background,
@@ -108,7 +107,7 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                   const PersianOrnamentDivider(),
                   const SizedBox(height: 16),
 
-                  // بخش اعلان شبانه
+                  // بخش یادآوری‌های متعدد با ساعت و متن دلخواه
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -129,81 +128,175 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                             const SizedBox(width: 8),
                             const Expanded(
                               child: Text(
-                                'یادآور شبانه ثبت عادت‌ها',
+                                'یادآوری‌های روزانه',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14,
                                 ),
                               ),
                             ),
-                            Switch(
-                              value: s.notificationEnabled,
-                              activeColor: AppColors.turquoise,
-                              onChanged: (v) async {
-                                await widget.controller
-                                    .updateNotificationSettings(
-                                  enabled: v,
-                                  hour: s.notificationHour,
-                                  minute: s.notificationMinute,
-                                );
-                              },
+                            TextButton.icon(
+                              onPressed: () =>
+                                  _openReminderEditor(context, existing: null),
+                              icon: const Icon(Icons.add_rounded, size: 18),
+                              label: const Text('افزودن'),
+                              style: TextButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 8),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: TimeOfDay(
-                                hour: s.notificationHour,
-                                minute: s.notificationMinute,
+                        if (reminders.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              'یادآوری فعالی ثبت نشده است. با دکمه «افزودن» یادآور دلخواه بسازید.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          )
+                        else
+                          ...reminders.map((r) {
+                            final rTime = toPersianDigits(
+                              '${r.hour.toString().padLeft(2, '0')}:${r.minute.toString().padLeft(2, '0')}',
+                            );
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceWarm.withValues(
+                                  alpha: 0.55,
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: r.enabled
+                                      ? AppColors.turquoise.withValues(
+                                          alpha: 0.35,
+                                        )
+                                      : AppColors.border,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.turquoiseSoft,
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          rTime,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColors.turquoise,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          r.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      Switch(
+                                        value: r.enabled,
+                                        activeColor: AppColors.turquoise,
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        onChanged: (v) async {
+                                          await widget.controller
+                                              .updateCustomReminder(
+                                            r.copyWith(enabled: v),
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: 2,
+                                      bottom: 2,
+                                    ),
+                                    child: Text(
+                                      r.body,
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      TextButton(
+                                        onPressed: () => _openReminderEditor(
+                                          context,
+                                          existing: r,
+                                        ),
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        child: const Text(
+                                          'ویرایش',
+                                          style: TextStyle(fontSize: 11.5),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () async {
+                                          if (r.id != null) {
+                                            await widget.controller
+                                                .deleteCustomReminder(r.id!);
+                                          }
+                                        },
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: AppColors.danger,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        child: const Text(
+                                          'حذف',
+                                          style: TextStyle(fontSize: 11.5),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             );
-                            if (picked != null) {
-                              await widget.controller.updateNotificationSettings(
-                                enabled: s.notificationEnabled,
-                                hour: picked.hour,
-                                minute: picked.minute,
-                              );
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceWarm.withValues(alpha: 0.65),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              children: [
-                                const Text(
-                                  'ساعت ارسال هر شب:',
-                                  style: TextStyle(fontSize: 13),
-                                ),
-                                const Spacer(),
-                                Text(
-                                  timeLabel,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.turquoise,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                const Icon(
-                                  Icons.edit_rounded,
-                                  size: 16,
-                                  color: AppColors.turquoise,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
+                          }),
+                        const SizedBox(height: 6),
                         SizedBox(
                           width: double.infinity,
                           child: OutlinedButton.icon(
@@ -702,6 +795,138 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
         showAppToast(context, dlRes.message, isError: !dlRes.ok);
       }
     }
+  }
+
+  Future<void> _openReminderEditor(
+    BuildContext context, {
+    CustomReminder? existing,
+  }) async {
+    final titleCtrl = TextEditingController(
+      text: existing?.title ?? 'یادآور مهندس طلبه',
+    );
+    final bodyCtrl = TextEditingController(
+      text: existing?.body ?? '',
+    );
+    var hour = existing?.hour ?? 22;
+    var minute = existing?.minute ?? 0;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final tLabel = toPersianDigits(
+            '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}',
+          );
+          return AlertDialog(
+            title: Text(existing == null ? 'افزودن یادآور جدید' : 'ویرایش یادآور'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () async {
+                      final picked = await showTimePicker(
+                        context: ctx,
+                        initialTime: TimeOfDay(hour: hour, minute: minute),
+                      );
+                      if (picked != null) {
+                        setS(() {
+                          hour = picked.hour;
+                          minute = picked.minute;
+                        });
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.turquoiseSoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          const Text(
+                            'ساعت یادآوری:',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const Spacer(),
+                          Text(
+                            tLabel,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.turquoise,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: titleCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'عنوان یادآور',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: bodyCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'متن پیام یادآور',
+                      hintText: 'مثلاً: یادآوری انجام لقمه کوچک امروز...',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('انصراف'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  if (titleCtrl.text.trim().isEmpty ||
+                      bodyCtrl.text.trim().isEmpty) {
+                    showAppToast(
+                      ctx,
+                      'عنوان و متن یادآور را وارد کنید.',
+                      isError: true,
+                    );
+                    return;
+                  }
+                  if (existing == null) {
+                    await widget.controller.addCustomReminder(
+                      title: titleCtrl.text.trim(),
+                      body: bodyCtrl.text.trim(),
+                      hour: hour,
+                      minute: minute,
+                    );
+                  } else {
+                    await widget.controller.updateCustomReminder(
+                      existing.copyWith(
+                        title: titleCtrl.text.trim(),
+                        body: bodyCtrl.text.trim(),
+                        hour: hour,
+                        minute: minute,
+                      ),
+                    );
+                  }
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: const Text('ذخیره'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 }
 
@@ -1629,6 +1854,182 @@ class _CycleAnalysisDialogState extends State<_CycleAnalysisDialog> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// ۶. پنجره جابجایی تاریخ شروع چله فعلی یک عادت پس از ایجاد
+Future<void> showChangeCycleStartDateDialog(
+  BuildContext context,
+  AppController controller, {
+  required Habit habit,
+  required ChelleCycle cycle,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => _ChangeCycleStartDateDialog(
+      controller: controller,
+      habit: habit,
+      cycle: cycle,
+    ),
+  );
+}
+
+class _ChangeCycleStartDateDialog extends StatefulWidget {
+  final AppController controller;
+  final Habit habit;
+  final ChelleCycle cycle;
+
+  const _ChangeCycleStartDateDialog({
+    required this.controller,
+    required this.habit,
+    required this.cycle,
+  });
+
+  @override
+  State<_ChangeCycleStartDateDialog> createState() =>
+      _ChangeCycleStartDateDialogState();
+}
+
+class _ChangeCycleStartDateDialogState
+    extends State<_ChangeCycleStartDateDialog> {
+  late String _selectedDateKey;
+  bool _fillEmptyWithSmall = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedDateKey = widget.cycle.startDate;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final todayKey = widget.controller.todayKey;
+    final minDateKey = JalaliUtils.addDays(todayKey, -(ChelleCycle.totalDays - 1));
+    final newDayNum =
+        (JalaliUtils.daysBetween(_selectedDateKey, todayKey) + 1)
+            .clamp(1, ChelleCycle.totalDays);
+
+    return AlertDialog(
+      title: Text('تغییر تاریخ شروع چله «${widget.habit.title}»'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'تاریخ شروع فعلی: ${JalaliUtils.formatFull(widget.cycle.startDate)}',
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () async {
+                final picked = await showJalaliDatePickerDialog(
+                  context,
+                  initialDateKey: _selectedDateKey.compareTo(minDateKey) < 0
+                      ? minDateKey
+                      : _selectedDateKey,
+                  minDateKey: minDateKey,
+                  maxDateKey: todayKey,
+                );
+                if (picked != null) {
+                  setState(() => _selectedDateKey = picked);
+                }
+              },
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.turquoiseSoft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.turquoise),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.date_range_rounded,
+                      color: AppColors.turquoise,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        JalaliUtils.formatFull(_selectedDateKey),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      'انتخاب',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.turquoise,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              toPersianDigits('با این تاریخ، امروز روز $newDayNum از ۴۰ خواهد بود.'),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.lapis,
+              ),
+            ),
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _fillEmptyWithSmall,
+              activeColor: AppColors.turquoise,
+              onChanged: (v) => setState(() => _fillEmptyWithSmall = v ?? true),
+              title: const Text(
+                'پر کردن روزهای خالی گذشته تا دیروز با لقمه کوچک',
+                style: TextStyle(fontSize: 12.5),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('انصراف'),
+        ),
+        FilledButton(
+          onPressed: () async {
+            final res = await widget.controller.changeActiveCycleStartDate(
+              cycle: widget.cycle,
+              newStartDateKey: _selectedDateKey,
+              fillEmptyPastDaysWithSmall: _fillEmptyWithSmall,
+            );
+            if (!context.mounted) return;
+            Navigator.pop(context);
+            if (res.ok) {
+              showAppToast(context, 'تاریخ شروع چله با موفقیت جابجا شد.');
+              if (res.completedCycle != null) {
+                await showNextChelleSetupDialog(
+                  context,
+                  widget.controller,
+                  PendingNextChelleItem(
+                    habit: widget.habit,
+                    completedCycle: res.completedCycle!,
+                  ),
+                );
+              }
+            }
+          },
+          child: const Text('ذخیره تاریخ جدید'),
+        ),
+      ],
     );
   }
 }

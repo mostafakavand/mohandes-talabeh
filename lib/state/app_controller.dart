@@ -23,6 +23,7 @@ class AppController extends ChangeNotifier {
   List<CycleAnalysis> analyses = [];
   List<MotivationLog> motivationLogs = [];
   List<SatanTacticEntry> satanTactics = [];
+  List<CustomReminder> reminders = [];
   Set<int> pendingNextChelleHabitIds = {};
   AppSettings settings = const AppSettings();
   bool consecutiveFailureMotivationBanner = false;
@@ -58,6 +59,7 @@ class AppController extends ChangeNotifier {
     analyses = await _db.getAnalyses();
     motivationLogs = await _db.getMotivationLogs();
     satanTactics = await _db.getSatanTactics();
+    reminders = await _db.getReminders();
     pendingNextChelleHabitIds = await _db.getPendingNextChelleHabitIds();
     settings = await _db.getSettings();
   }
@@ -69,11 +71,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> rescheduleNotifications() async {
     final active = activeProgressList;
-    await _notifications.scheduleDailyReminder(
-      enabled: settings.notificationEnabled,
-      hour: settings.notificationHour,
-      minute: settings.notificationMinute,
-    );
+    await _notifications.scheduleCustomReminders(reminders);
     await _notifications.scheduleMilestoneNotifications(
       active,
       intervalDays: settings.analysisIntervalDays,
@@ -81,6 +79,41 @@ class AppController extends ChangeNotifier {
     await _notifications.scheduleInactivityMotivationReminder(
       hasActiveHabits: active.isNotEmpty,
     );
+  }
+
+  // -------------------- یادآوری‌های دلخواه --------------------
+
+  Future<void> addCustomReminder({
+    required String title,
+    required String body,
+    required int hour,
+    required int minute,
+  }) async {
+    await _db.insertReminder(CustomReminder(
+      title: title.trim(),
+      body: body.trim(),
+      hour: hour,
+      minute: minute,
+      enabled: true,
+      createdAt: DateTime.now().toIso8601String(),
+    ));
+    await _reloadData();
+    await rescheduleNotifications();
+    notifyListeners();
+  }
+
+  Future<void> updateCustomReminder(CustomReminder reminder) async {
+    await _db.updateReminder(reminder);
+    await _reloadData();
+    await rescheduleNotifications();
+    notifyListeners();
+  }
+
+  Future<void> deleteCustomReminder(int id) async {
+    await _db.deleteReminder(id);
+    await _reloadData();
+    await rescheduleNotifications();
+    notifyListeners();
   }
 
   Future<void> updateAnalysisInterval(int intervalDays) async {
@@ -388,6 +421,77 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// جابجایی تاریخ شروع یک چله فعال پس از ایجاد
+  Future<({bool ok, ChelleCycle? completedCycle})> changeActiveCycleStartDate({
+    required ChelleCycle cycle,
+    required String newStartDateKey,
+    required bool fillEmptyPastDaysWithSmall,
+  }) async {
+    if (cycle.id == null) return (ok: false, completedCycle: null);
+
+    final existingLogs = logs.where((l) => l.cycleId == cycle.id).toList();
+    final existingByDate = <String, HabitLog>{};
+    for (final l in existingLogs) {
+      if (l.dateKey.compareTo(newStartDateKey) < 0) {
+        await _db.deleteLog(cycle.id!, l.dateKey);
+      } else {
+        existingByDate[l.dateKey] = l;
+      }
+    }
+
+    final elapsed =
+        (JalaliUtils.daysBetween(newStartDateKey, todayKey) + 1)
+            .clamp(1, ChelleCycle.totalDays);
+
+    if (fillEmptyPastDaysWithSmall) {
+      final nowIso = DateTime.now().toIso8601String();
+      final daysToYesterday = JalaliUtils.daysBetween(newStartDateKey, todayKey);
+      for (var i = 0; i < daysToYesterday && i < ChelleCycle.totalDays; i++) {
+        final dKey = JalaliUtils.addDays(newStartDateKey, i);
+        if (!existingByDate.containsKey(dKey)) {
+          await _db.upsertLog(HabitLog(
+            habitId: cycle.habitId,
+            cycleId: cycle.id!,
+            dateKey: dKey,
+            biteType: BiteType.small,
+            updatedAt: nowIso,
+          ));
+        }
+      }
+    }
+
+    final updatedCycle = cycle.copyWith(
+      startDate: newStartDateKey,
+      baselineDay: elapsed,
+    );
+    await _db.updateCycle(updatedCycle);
+    _snoozedResetCycleIds.remove(cycle.id);
+    await _reloadData();
+
+    ChelleCycle? justCompleted;
+    final refreshed = cycles.firstWhereOrNull((c) => c.id == cycle.id);
+    if (refreshed != null &&
+        refreshed.status == CycleStatus.active &&
+        ChelleEngine.isCycleComplete40Days(refreshed, logs)) {
+      final end40 = JalaliUtils.addDays(
+        refreshed.startDate,
+        ChelleCycle.totalDays - 1,
+      );
+      final doneCycle = refreshed.copyWith(
+        status: CycleStatus.completed,
+        endDate: end40,
+      );
+      await _db.updateCycle(doneCycle);
+      await _db.setHabitNextChellePending(refreshed.habitId, true);
+      await _reloadData();
+      justCompleted = doneCycle;
+    }
+
+    await rescheduleNotifications();
+    notifyListeners();
+    return (ok: true, completedCycle: justCompleted);
+  }
+
   // -------------------- ثبت و ویرایش روزانه + قوانین شکست --------------------
 
   /// ثبت یا تغییر لقمه برای یک تاریخ. در صورت نقض سهمیه یا شکست، پیام یا نتیجه برمی‌گرداند.
@@ -630,11 +734,7 @@ class AppController extends ChangeNotifier {
       notificationMinute: minute,
     );
     await _db.saveSettings(settings);
-    await _notifications.scheduleDailyReminder(
-      enabled: enabled,
-      hour: hour,
-      minute: minute,
-    );
+    await rescheduleNotifications();
     notifyListeners();
   }
 

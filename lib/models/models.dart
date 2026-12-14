@@ -556,6 +556,66 @@ class SatanTacticEntry {
       );
 }
 
+class CustomReminder {
+  final int? id;
+  final String title;
+  final String body;
+  final int hour;
+  final int minute;
+  final bool enabled;
+  final String createdAt;
+
+  const CustomReminder({
+    this.id,
+    required this.title,
+    required this.body,
+    required this.hour,
+    required this.minute,
+    this.enabled = true,
+    required this.createdAt,
+  });
+
+  CustomReminder copyWith({
+    int? id,
+    String? title,
+    String? body,
+    int? hour,
+    int? minute,
+    bool? enabled,
+    String? createdAt,
+  }) {
+    return CustomReminder(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      hour: hour ?? this.hour,
+      minute: minute ?? this.minute,
+      enabled: enabled ?? this.enabled,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
+        'title': title,
+        'body': body,
+        'hour': hour,
+        'minute': minute,
+        'enabled': enabled ? 1 : 0,
+        'created_at': createdAt,
+      };
+
+  factory CustomReminder.fromMap(Map<String, dynamic> map) => CustomReminder(
+        id: map['id'] as int?,
+        title: map['title'] as String,
+        body: map['body'] as String,
+        hour: map['hour'] as int,
+        minute: map['minute'] as int,
+        enabled: (map['enabled'] as int? ?? 1) == 1,
+        createdAt: map['created_at'] as String,
+      );
+}
+
 class AppConstants {
   AppConstants._();
 

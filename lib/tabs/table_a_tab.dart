@@ -307,6 +307,21 @@ class _TableATabState extends State<TableATab> {
                             ),
                           ),
                           const Spacer(),
+                          if (activeCycle != null)
+                            IconButton(
+                              tooltip: 'تغییر تاریخ شروع چله',
+                              onPressed: () => showChangeCycleStartDateDialog(
+                                context,
+                                controller,
+                                habit: habit,
+                                cycle: activeCycle,
+                              ),
+                              icon: const Icon(
+                                Icons.date_range_rounded,
+                                size: 20,
+                                color: AppColors.turquoise,
+                              ),
+                            ),
                           IconButton(
                             tooltip: 'ویرایش',
                             onPressed: () async {

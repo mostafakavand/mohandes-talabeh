@@ -406,6 +406,12 @@ class _TodayTabState extends State<TodayTab> {
                 emergencyRemaining: emergencyRem,
                 failuresCount: failures,
                 pendingMilestoneDay: pendingMilestone,
+                onChangeStartDate: () => showChangeCycleStartDateDialog(
+                  context,
+                  controller,
+                  habit: entry.habit,
+                  cycle: entry.cycle,
+                ),
                 onOpenMilestoneAnalysis: pendingMilestone == null
                     ? null
                     : () => showCycleAnalysisDialog(
@@ -460,6 +466,7 @@ class _HabitTodayCard extends StatelessWidget {
   final int emergencyRemaining;
   final int failuresCount;
   final int? pendingMilestoneDay;
+  final VoidCallback? onChangeStartDate;
   final VoidCallback? onOpenMilestoneAnalysis;
   final ValueChanged<BiteType> onSelectBite;
 
@@ -472,6 +479,7 @@ class _HabitTodayCard extends StatelessWidget {
     required this.emergencyRemaining,
     required this.failuresCount,
     this.pendingMilestoneDay,
+    this.onChangeStartDate,
     this.onOpenMilestoneAnalysis,
     required this.onSelectBite,
   });
@@ -543,6 +551,17 @@ class _HabitTodayCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onChangeStartDate != null)
+                IconButton(
+                  tooltip: 'تغییر تاریخ شروع چله',
+                  onPressed: onChangeStartDate,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(
+                    Icons.date_range_rounded,
+                    size: 19,
+                    color: AppColors.turquoise,
+                  ),
+                ),
               if (failuresCount > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(

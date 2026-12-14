@@ -7,12 +7,14 @@ Future<String?> showJalaliDatePickerDialog(
   BuildContext context, {
   required String initialDateKey,
   required String maxDateKey,
+  String? minDateKey,
 }) {
   return showDialog<String>(
     context: context,
     builder: (ctx) => _JalaliDatePickerDialog(
       initialDateKey: initialDateKey,
       maxDateKey: maxDateKey,
+      minDateKey: minDateKey,
     ),
   );
 }
@@ -20,10 +22,12 @@ Future<String?> showJalaliDatePickerDialog(
 class _JalaliDatePickerDialog extends StatefulWidget {
   final String initialDateKey;
   final String maxDateKey;
+  final String? minDateKey;
 
   const _JalaliDatePickerDialog({
     required this.initialDateKey,
     required this.maxDateKey,
+    this.minDateKey,
   });
 
   @override
@@ -127,12 +131,14 @@ class _JalaliDatePickerDialogState extends State<_JalaliDatePickerDialog> {
                   }
                   final j = Jalali(_focusedMonth.year, _focusedMonth.month, dayNum);
                   final key = JalaliUtils.jalaliToKey(j);
-                  final isFuture = key.compareTo(widget.maxDateKey) > 0;
+                  final isOutOfRange = key.compareTo(widget.maxDateKey) > 0 ||
+                      (widget.minDateKey != null &&
+                          key.compareTo(widget.minDateKey!) < 0);
                   final isSelected = key == _selectedKey;
 
                   return Expanded(
                     child: GestureDetector(
-                      onTap: isFuture
+                      onTap: isOutOfRange
                           ? null
                           : () => setState(() => _selectedKey = key),
                       child: Container(
@@ -154,7 +160,7 @@ class _JalaliDatePickerDialogState extends State<_JalaliDatePickerDialog> {
                                 : FontWeight.w500,
                             color: isSelected
                                 ? Colors.white
-                                : isFuture
+                                : isOutOfRange
                                     ? AppColors.textMuted
                                     : AppColors.textPrimary,
                           ),

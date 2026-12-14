@@ -35,6 +35,7 @@ class NotificationService {
   static const int dailyReminderId = 1040;
   static const int consecutiveFailureMotivationId = 1098;
   static const int inactivityMotivationId = 1099;
+  static const int customReminderIdBase = 3000;
   static const int milestoneIdBase = 200000;
   static const String channelId = 'mohandes_talabeh_daily_v1';
   static const String channelName = 'یادآور شبانه مهندس طلبه';
@@ -146,15 +147,15 @@ class NotificationService {
     await openAppSettings();
   }
 
-  Future<void> scheduleDailyReminder({
-    required bool enabled,
-    required int hour,
-    required int minute,
-  }) async {
+  Future<void> scheduleCustomReminders(List<CustomReminder> reminders) async {
     await init();
     await _plugin.cancel(dailyReminderId);
-
-    if (!enabled) return;
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final req in pending) {
+      if (req.id >= customReminderIdBase && req.id < milestoneIdBase) {
+        await _plugin.cancel(req.id);
+      }
+    }
 
     final perms = await checkPermissions();
     if (!perms.notificationGranted) {
@@ -162,34 +163,6 @@ class NotificationService {
     }
 
     final now = tz.TZDateTime.now(tz.local);
-    var scheduled = tz.TZDateTime(
-      tz.local,
-      now.year,
-      now.month,
-      now.day,
-      hour,
-      minute,
-    );
-    if (!scheduled.isAfter(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
-    }
-
-    const androidDetails = AndroidNotificationDetails(
-      channelId,
-      channelName,
-      channelDescription: channelDesc,
-      icon: 'ic_stat_chelle',
-      color: Color(0xFF0D7377),
-      importance: Importance.max,
-      priority: Priority.high,
-      enableVibration: true,
-      playSound: true,
-      styleInformation: BigTextStyleInformation(
-        'وقت ثبت عادت‌های چله امروزت رسیده! قبل از ساعت ۱۲ شب وضعیت لقمه‌های کوچک، ویژه یا اضطراری رو ثبت کن.',
-      ),
-    );
-    const details = NotificationDetails(android: androidDetails);
-
     final modes = perms.exactAlarmGranted
         ? [
             AndroidScheduleMode.alarmClock,
@@ -198,15 +171,45 @@ class NotificationService {
           ]
         : [AndroidScheduleMode.inexactAllowWhileIdle];
 
-    await _zonedScheduleWithFallback(
-      id: dailyReminderId,
-      title: 'یادآور مهندس طلبه | ثبت عادت‌های امشب',
-      body: 'قبل از پایان شب وضعیت عادت‌های امروزت رو ثبت کن 🌙',
-      scheduled: scheduled,
-      details: details,
-      modes: modes,
-      matchDateTimeComponents: DateTimeComponents.time,
-    );
+    for (final reminder in reminders) {
+      if (!reminder.enabled || reminder.id == null) continue;
+      var scheduled = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day,
+        reminder.hour,
+        reminder.minute,
+      );
+      if (!scheduled.isAfter(now)) {
+        scheduled = scheduled.add(const Duration(days: 1));
+      }
+
+      final details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          channelId,
+          channelName,
+          channelDescription: channelDesc,
+          icon: 'ic_stat_chelle',
+          color: const Color(0xFF0D7377),
+          importance: Importance.max,
+          priority: Priority.high,
+          enableVibration: true,
+          playSound: true,
+          styleInformation: BigTextStyleInformation(reminder.body),
+        ),
+      );
+
+      await _zonedScheduleWithFallback(
+        id: customReminderIdBase + reminder.id!,
+        title: reminder.title,
+        body: reminder.body,
+        scheduled: scheduled,
+        details: details,
+        modes: modes,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+    }
   }
 
   Future<void> _zonedScheduleWithFallback({

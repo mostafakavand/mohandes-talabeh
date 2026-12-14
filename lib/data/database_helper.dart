@@ -8,7 +8,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const _dbName = 'chelle_habits.db';
-  static const _dbVersion = 3;
+  static const _dbVersion = 4;
 
   Database? _db;
 
@@ -88,6 +88,7 @@ class DatabaseHelper {
         });
 
         await _createV2Tables(db);
+        await _createV4Tables(db, seedDefaultReminder: true);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -105,8 +106,72 @@ class DatabaseHelper {
             );
           } catch (_) {}
         }
+        if (oldVersion < 4) {
+          await _createV4Tables(db, seedDefaultReminder: false);
+          final existingSettingsRows = await db.query(
+            'app_settings',
+            where: 'key = ?',
+            whereArgs: ['settings_json'],
+          );
+          var hour = 22;
+          var minute = 0;
+          var enabled = true;
+          if (existingSettingsRows.isNotEmpty) {
+            try {
+              final decoded = jsonDecode(
+                existingSettingsRows.first['value'] as String,
+              ) as Map<String, dynamic>;
+              final s = AppSettings.fromJson(decoded);
+              hour = s.notificationHour;
+              minute = s.notificationMinute;
+              enabled = s.notificationEnabled;
+            } catch (_) {}
+          }
+          final countRows = await db.rawQuery(
+            'SELECT COUNT(*) AS cnt FROM custom_reminders',
+          );
+          final cnt = (countRows.first['cnt'] as int?) ?? 0;
+          if (cnt == 0) {
+            await db.insert('custom_reminders', {
+              'title': 'یادآور شبانه مهندس طلبه',
+              'body': 'قبل از پایان شب وضعیت عادت‌های امروزت رو ثبت کن 🌙',
+              'hour': hour,
+              'minute': minute,
+              'enabled': enabled ? 1 : 0,
+              'created_at': DateTime.now().toIso8601String(),
+            });
+          }
+        }
       },
     );
+  }
+
+  Future<void> _createV4Tables(
+    Database db, {
+    required bool seedDefaultReminder,
+  }) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS custom_reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        hour INTEGER NOT NULL,
+        minute INTEGER NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    if (seedDefaultReminder) {
+      await db.insert('custom_reminders', {
+        'title': 'یادآور شبانه مهندس طلبه',
+        'body': 'قبل از پایان شب وضعیت عادت‌های امروزت رو ثبت کن 🌙',
+        'hour': 22,
+        'minute': 0,
+        'enabled': 1,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+    }
   }
 
   Future<void> _createV2Tables(Database db) async {
@@ -364,6 +429,37 @@ class DatabaseHelper {
     await db.delete('satan_tactics_logs', where: 'id = ?', whereArgs: [id]);
   }
 
+  // -------------------- Custom Reminders (یادآوری‌های دلخواه) --------------------
+
+  Future<List<CustomReminder>> getReminders() async {
+    final db = await database;
+    final rows = await db.query(
+      'custom_reminders',
+      orderBy: 'hour ASC, minute ASC, id ASC',
+    );
+    return rows.map(CustomReminder.fromMap).toList();
+  }
+
+  Future<int> insertReminder(CustomReminder reminder) async {
+    final db = await database;
+    return db.insert('custom_reminders', reminder.toMap());
+  }
+
+  Future<void> updateReminder(CustomReminder reminder) async {
+    final db = await database;
+    await db.update(
+      'custom_reminders',
+      reminder.toMap(),
+      where: 'id = ?',
+      whereArgs: [reminder.id],
+    );
+  }
+
+  Future<void> deleteReminder(int id) async {
+    final db = await database;
+    await db.delete('custom_reminders', where: 'id = ?', whereArgs: [id]);
+  }
+
   // -------------------- Backup & Restore (JSON) --------------------
 
   Future<String> exportBackupJson() async {
@@ -375,11 +471,12 @@ class DatabaseHelper {
     final motivationLogs = await db.query('motivation_logs', orderBy: 'id ASC');
     final satanTactics =
         await db.query('satan_tactics_logs', orderBy: 'id ASC');
+    final reminders = await db.query('custom_reminders', orderBy: 'id ASC');
     final settings = await getSettings();
 
     final payload = {
       'app': 'mohandes_talabeh',
-      'backup_version': 2,
+      'backup_version': 3,
       'exported_at': DateTime.now().toIso8601String(),
       'settings': settings.toJson(),
       'habits': habits,
@@ -388,6 +485,7 @@ class DatabaseHelper {
       'cycle_analyses': analyses,
       'motivation_logs': motivationLogs,
       'satan_tactics_logs': satanTactics,
+      'custom_reminders': reminders,
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
@@ -419,10 +517,14 @@ class DatabaseHelper {
     final satanTactics =
         ((decoded['satan_tactics_logs'] as List?) ?? [])
             .cast<Map<String, dynamic>>();
+    final reminders =
+        ((decoded['custom_reminders'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
     final settingsMap = decoded['settings'] as Map<String, dynamic>?;
 
     final db = await database;
     await db.transaction((txn) async {
+      await txn.delete('custom_reminders');
       await txn.delete('satan_tactics_logs');
       await txn.delete('motivation_logs');
       await txn.delete('cycle_analyses');
@@ -502,6 +604,32 @@ class DatabaseHelper {
           'solution_text': st['solution_text'],
           'date_key': st['date_key'],
           'created_at': st['created_at'],
+        });
+      }
+
+      if (reminders.isNotEmpty) {
+        for (final r in reminders) {
+          await txn.insert('custom_reminders', {
+            'id': r['id'],
+            'title': r['title'],
+            'body': r['body'],
+            'hour': r['hour'],
+            'minute': r['minute'],
+            'enabled': r['enabled'] ?? 1,
+            'created_at': r['created_at'],
+          });
+        }
+      } else {
+        final s = settingsMap != null
+            ? AppSettings.fromJson(settingsMap)
+            : const AppSettings();
+        await txn.insert('custom_reminders', {
+          'title': 'یادآور شبانه مهندس طلبه',
+          'body': 'قبل از پایان شب وضعیت عادت‌های امروزت رو ثبت کن 🌙',
+          'hour': s.notificationHour,
+          'minute': s.notificationMinute,
+          'enabled': s.notificationEnabled ? 1 : 0,
+          'created_at': DateTime.now().toIso8601String(),
         });
       }
 
