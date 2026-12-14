@@ -1894,12 +1894,79 @@ class _ChangeCycleStartDateDialog extends StatefulWidget {
 class _ChangeCycleStartDateDialogState
     extends State<_ChangeCycleStartDateDialog> {
   late String _selectedDateKey;
-  bool _fillEmptyWithSmall = true;
+  int _step = 0;
+  List<String> _dayKeys = [];
+  final Map<String, BiteType> _dayLogs = {};
 
   @override
   void initState() {
     super.initState();
     _selectedDateKey = widget.cycle.startDate;
+  }
+
+  int get _specialUsedCount =>
+      _dayLogs.values.where((b) => b == BiteType.special).length;
+
+  int get _emergencyUsedCount =>
+      _dayLogs.values.where((b) => b == BiteType.emergency).length;
+
+  void _prepareStep2() {
+    final todayKey = widget.controller.todayKey;
+    final total =
+        (JalaliUtils.daysBetween(_selectedDateKey, todayKey) + 1)
+            .clamp(1, ChelleCycle.totalDays);
+    final keys = List<String>.generate(
+      total,
+      (i) => JalaliUtils.addDays(_selectedDateKey, i),
+    );
+    final keySet = keys.toSet();
+    final existingLogs = widget.controller.logs
+        .where((l) => l.cycleId == widget.cycle.id && keySet.contains(l.dateKey))
+        .toList();
+
+    _dayKeys = keys;
+    _dayLogs.clear();
+    for (final l in existingLogs) {
+      if (l.biteType != BiteType.missed) {
+        _dayLogs[l.dateKey] = l.biteType;
+      }
+    }
+    setState(() => _step = 1);
+  }
+
+  void _setDayBite(String dateKey, BiteType bite) {
+    final prev = _dayLogs[dateKey];
+    if (prev == bite) {
+      setState(() => _dayLogs.remove(dateKey));
+      return;
+    }
+    if (bite == BiteType.special) {
+      final used = _dayLogs.entries
+          .where((e) => e.key != dateKey && e.value == BiteType.special)
+          .length;
+      if (used >= ChelleCycle.maxSpecialBites) {
+        showAppToast(
+          context,
+          'حداکثر ۷ لقمه ویژه در یک چله مجاز است.',
+          isError: true,
+        );
+        return;
+      }
+    }
+    if (bite == BiteType.emergency) {
+      final used = _dayLogs.entries
+          .where((e) => e.key != dateKey && e.value == BiteType.emergency)
+          .length;
+      if (used >= ChelleCycle.maxEmergencyBites) {
+        showAppToast(
+          context,
+          'حداکثر ۱ لقمه اضطراری در یک چله مجاز است.',
+          isError: true,
+        );
+        return;
+      }
+    }
+    setState(() => _dayLogs[dateKey] = bite);
   }
 
   @override
@@ -1909,6 +1976,163 @@ class _ChangeCycleStartDateDialogState
     final newDayNum =
         (JalaliUtils.daysBetween(_selectedDateKey, todayKey) + 1)
             .clamp(1, ChelleCycle.totalDays);
+
+    if (_step == 1) {
+      final specialRem =
+          (ChelleCycle.maxSpecialBites - _specialUsedCount).clamp(0, 7);
+      final emergencyRem =
+          (ChelleCycle.maxEmergencyBites - _emergencyUsedCount).clamp(0, 1);
+
+      return AlertDialog(
+        title: Text('وضعیت روزهای چله «${widget.habit.title}»'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 390,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      toPersianDigits(
+                        'سهمیه باقی‌مانده: $specialRem ویژه • $emergencyRem اضطراری',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.lapis,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        for (final dKey in _dayKeys) {
+                          if (dKey == todayKey) continue;
+                          _dayLogs.putIfAbsent(dKey, () => BiteType.small);
+                        }
+                      });
+                    },
+                    icon: const Icon(Icons.done_all_rounded, size: 17),
+                    label: const Text(
+                      'بقیه روزهای قبل کوچک',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+              const Text(
+                'وضعیت انجام عادت را برای روزهای چله جدید مشخص کنید (ثبت امروز اختیاری است):',
+                style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: _dayKeys.length,
+                  itemBuilder: (context, i) {
+                    final dKey = _dayKeys[i];
+                    final isToday = dKey == todayKey;
+                    final current = _dayLogs[dKey];
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isToday ? AppColors.turquoise : AppColors.border,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            toPersianDigits(
+                              'روز ${i + 1} • ${JalaliUtils.formatFull(dKey)}${isToday ? ' (امروز)' : ''}',
+                            ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: isToday
+                                  ? AppColors.turquoise
+                                  : AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              _StartDateBiteChip(
+                                label: 'کوچک',
+                                color: AppColors.smallBite,
+                                selected: current == BiteType.small,
+                                onTap: () => _setDayBite(dKey, BiteType.small),
+                              ),
+                              const SizedBox(width: 6),
+                              _StartDateBiteChip(
+                                label: 'ویژه',
+                                color: AppColors.specialBite,
+                                selected: current == BiteType.special,
+                                onTap: () => _setDayBite(dKey, BiteType.special),
+                              ),
+                              const SizedBox(width: 6),
+                              _StartDateBiteChip(
+                                label: 'اضطراری',
+                                color: AppColors.emergencyBite,
+                                selected: current == BiteType.emergency,
+                                onTap: () =>
+                                    _setDayBite(dKey, BiteType.emergency),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => setState(() => _step = 0),
+            child: const Text('بازگشت'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final res = await widget.controller.changeActiveCycleStartDate(
+                cycle: widget.cycle,
+                newStartDateKey: _selectedDateKey,
+                dayLogs: _dayLogs,
+              );
+              if (!context.mounted) return;
+              Navigator.pop(context);
+              if (res.ok) {
+                showAppToast(
+                  context,
+                  'تاریخ شروع و وضعیت روزهای چله با موفقیت ذخیره شد.',
+                );
+                if (res.completedCycle != null) {
+                  await showNextChelleSetupDialog(
+                    context,
+                    widget.controller,
+                    PendingNextChelleItem(
+                      habit: widget.habit,
+                      completedCycle: res.completedCycle!,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text('ذخیره تغییرات'),
+          ),
+        ],
+      );
+    }
 
     return AlertDialog(
       title: Text('تغییر تاریخ شروع چله «${widget.habit.title}»'),
@@ -1986,14 +2210,11 @@ class _ChangeCycleStartDateDialogState
               ),
             ),
             const SizedBox(height: 8),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _fillEmptyWithSmall,
-              activeColor: AppColors.turquoise,
-              onChanged: (v) => setState(() => _fillEmptyWithSmall = v ?? true),
-              title: const Text(
-                'پر کردن روزهای خالی گذشته تا دیروز با لقمه کوچک',
-                style: TextStyle(fontSize: 12.5),
+            const Text(
+              'در مرحله بعد می‌توانید وضعیت انجام عادت را برای روزهای این چله وارد یا ویرایش کنید.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
               ),
             ),
           ],
@@ -2005,31 +2226,51 @@ class _ChangeCycleStartDateDialogState
           child: const Text('انصراف'),
         ),
         FilledButton(
-          onPressed: () async {
-            final res = await widget.controller.changeActiveCycleStartDate(
-              cycle: widget.cycle,
-              newStartDateKey: _selectedDateKey,
-              fillEmptyPastDaysWithSmall: _fillEmptyWithSmall,
-            );
-            if (!context.mounted) return;
-            Navigator.pop(context);
-            if (res.ok) {
-              showAppToast(context, 'تاریخ شروع چله با موفقیت جابجا شد.');
-              if (res.completedCycle != null) {
-                await showNextChelleSetupDialog(
-                  context,
-                  widget.controller,
-                  PendingNextChelleItem(
-                    habit: widget.habit,
-                    completedCycle: res.completedCycle!,
-                  ),
-                );
-              }
-            }
-          },
-          child: const Text('ذخیره تاریخ جدید'),
+          onPressed: _prepareStep2,
+          child: const Text('مرحله بعد: وضعیت روزها'),
         ),
       ],
+    );
+  }
+}
+
+class _StartDateBiteChip extends StatelessWidget {
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _StartDateBiteChip({
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? color : color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: color),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : color,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

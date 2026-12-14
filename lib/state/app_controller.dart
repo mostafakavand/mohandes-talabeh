@@ -425,14 +425,20 @@ class AppController extends ChangeNotifier {
   Future<({bool ok, ChelleCycle? completedCycle})> changeActiveCycleStartDate({
     required ChelleCycle cycle,
     required String newStartDateKey,
-    required bool fillEmptyPastDaysWithSmall,
+    bool fillEmptyPastDaysWithSmall = false,
+    Map<String, BiteType>? dayLogs,
   }) async {
     if (cycle.id == null) return (ok: false, completedCycle: null);
 
     final existingLogs = logs.where((l) => l.cycleId == cycle.id).toList();
     final existingByDate = <String, HabitLog>{};
+    final nowIso = DateTime.now().toIso8601String();
+
     for (final l in existingLogs) {
-      if (l.dateKey.compareTo(newStartDateKey) < 0) {
+      if (l.dateKey.compareTo(newStartDateKey) < 0 ||
+          l.dateKey.compareTo(todayKey) > 0) {
+        await _db.deleteLog(cycle.id!, l.dateKey);
+      } else if (dayLogs != null && !dayLogs.containsKey(l.dateKey)) {
         await _db.deleteLog(cycle.id!, l.dateKey);
       } else {
         existingByDate[l.dateKey] = l;
@@ -443,8 +449,21 @@ class AppController extends ChangeNotifier {
         (JalaliUtils.daysBetween(newStartDateKey, todayKey) + 1)
             .clamp(1, ChelleCycle.totalDays);
 
-    if (fillEmptyPastDaysWithSmall) {
-      final nowIso = DateTime.now().toIso8601String();
+    if (dayLogs != null) {
+      for (final entry in dayLogs.entries) {
+        if (entry.key.compareTo(newStartDateKey) < 0 ||
+            entry.key.compareTo(todayKey) > 0) {
+          continue;
+        }
+        await _db.upsertLog(HabitLog(
+          habitId: cycle.habitId,
+          cycleId: cycle.id!,
+          dateKey: entry.key,
+          biteType: entry.value,
+          updatedAt: nowIso,
+        ));
+      }
+    } else if (fillEmptyPastDaysWithSmall) {
       final daysToYesterday = JalaliUtils.daysBetween(newStartDateKey, todayKey);
       for (var i = 0; i < daysToYesterday && i < ChelleCycle.totalDays; i++) {
         final dKey = JalaliUtils.addDays(newStartDateKey, i);
