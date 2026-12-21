@@ -7,7 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 class AppVersionInfo {
   AppVersionInfo._();
-  static const String version = '1.8.0';
+  static const String version = '2.0.0';
   static const String repoOwner = 'mostafakavand';
   static const String repoName = 'mohandes-talabeh';
 }

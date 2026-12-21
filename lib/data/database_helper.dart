@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import '../models/extended_models.dart';
 import '../models/models.dart';
 import '../utils/jalali_utils.dart';
 
@@ -9,7 +10,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const _dbName = 'chelle_habits.db';
-  static const _dbVersion = 5;
+  static const _dbVersion = 6;
 
   Database? _db;
 
@@ -37,6 +38,7 @@ class DatabaseHelper {
             small_bite TEXT NOT NULL,
             special_bite TEXT NOT NULL,
             emergency_bite TEXT NOT NULL,
+            final_bite TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL,
             is_archived INTEGER NOT NULL DEFAULT 0,
             next_chelle_pending INTEGER NOT NULL DEFAULT 0,
@@ -91,6 +93,7 @@ class DatabaseHelper {
 
         await _createV2Tables(db);
         await _createV4Tables(db, seedDefaultReminder: true);
+        await _createV6Tables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -149,8 +152,147 @@ class DatabaseHelper {
             await db.execute('ALTER TABLE habit_logs ADD COLUMN note TEXT');
           } catch (_) {}
         }
+        if (oldVersion < 6) {
+          for (final stmt in [
+            "ALTER TABLE habits ADD COLUMN final_bite TEXT NOT NULL DEFAULT ''",
+            'ALTER TABLE cycle_analyses ADD COLUMN early_special INTEGER NOT NULL DEFAULT 0',
+            'ALTER TABLE cycle_analyses ADD COLUMN early_emergency INTEGER NOT NULL DEFAULT 0',
+            'ALTER TABLE cycle_analyses ADD COLUMN excessive_special INTEGER NOT NULL DEFAULT 0',
+            'ALTER TABLE cycle_analyses ADD COLUMN excessive_emergency INTEGER NOT NULL DEFAULT 0',
+          ]) {
+            try {
+              await db.execute(stmt);
+            } catch (_) {}
+          }
+          await _createV6Tables(db);
+        }
       },
     );
+  }
+
+  Future<void> _createV6Tables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS musharatah_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        week_start_key TEXT NOT NULL,
+        topic_title TEXT NOT NULL,
+        small_bite TEXT NOT NULL DEFAULT '',
+        day_index INTEGER NOT NULL,
+        cond_fajr INTEGER NOT NULL DEFAULT 0,
+        cond_zuhr INTEGER NOT NULL DEFAULT 0,
+        cond_maghrib INTEGER NOT NULL DEFAULT 0,
+        calc_zuhr_done INTEGER NOT NULL DEFAULT 0,
+        calc_zuhr_note TEXT NOT NULL DEFAULT '',
+        calc_maghrib_done INTEGER NOT NULL DEFAULT 0,
+        calc_maghrib_note TEXT NOT NULL DEFAULT '',
+        calc_sleep_done INTEGER NOT NULL DEFAULT 0,
+        calc_sleep_note TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL,
+        UNIQUE (week_start_key, topic_title, day_index)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS mastery_tracks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        habit_id INTEGER,
+        track_type TEXT NOT NULL,
+        title TEXT NOT NULL,
+        final_bite TEXT NOT NULL,
+        special_bite TEXT NOT NULL DEFAULT '',
+        emergency_bite TEXT NOT NULL DEFAULT 'ندارد',
+        start_date TEXT NOT NULL,
+        attempt_number INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS mastery_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        track_id INTEGER NOT NULL,
+        day_number INTEGER NOT NULL,
+        date_key TEXT NOT NULL,
+        bite_type TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (track_id, day_number),
+        FOREIGN KEY (track_id) REFERENCES mastery_tracks (id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS finance_expenses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        amount_toman INTEGER NOT NULL DEFAULT 0,
+        date_key TEXT NOT NULL,
+        decision TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS quarterly_plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        quarter_title TEXT NOT NULL,
+        date_key TEXT NOT NULL,
+        god_json TEXT NOT NULL,
+        business_json TEXT NOT NULL,
+        recreation_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS yearly_plan_rows (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        calendar_type TEXT NOT NULL,
+        year_label TEXT NOT NULL,
+        title TEXT NOT NULL,
+        months_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS yearly_reviews (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        year_label TEXT NOT NULL UNIQUE,
+        god_victories TEXT NOT NULL DEFAULT '',
+        god_defeats TEXT NOT NULL DEFAULT '',
+        livelihood_victories TEXT NOT NULL DEFAULT '',
+        livelihood_defeats TEXT NOT NULL DEFAULT '',
+        halal_victories TEXT NOT NULL DEFAULT '',
+        halal_defeats TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS daily_plan_tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date_key TEXT NOT NULL,
+        slot TEXT NOT NULL,
+        title TEXT NOT NULL,
+        predicted_time TEXT NOT NULL DEFAULT '',
+        actual_time TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS daily_plan_reflections (
+        date_key TEXT PRIMARY KEY,
+        done_analysis TEXT NOT NULL DEFAULT '',
+        deleted_analysis TEXT NOT NULL DEFAULT '',
+        later_analysis TEXT NOT NULL DEFAULT '',
+        day_summary TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> _createV4Tables(
@@ -190,6 +332,10 @@ class DatabaseHelper {
         milestone_day INTEGER NOT NULL,
         strengths TEXT NOT NULL,
         weaknesses TEXT NOT NULL,
+        early_special INTEGER NOT NULL DEFAULT 0,
+        early_emergency INTEGER NOT NULL DEFAULT 0,
+        excessive_special INTEGER NOT NULL DEFAULT 0,
+        excessive_emergency INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL,
         UNIQUE (cycle_id, milestone_day),
         FOREIGN KEY (habit_id) REFERENCES habits (id) ON DELETE CASCADE,
@@ -494,6 +640,239 @@ class DatabaseHelper {
     await db.delete('custom_reminders', where: 'id = ?', whereArgs: [id]);
   }
 
+  // -------------------- Musharatah (مشارطه و محاسبه هفتگی) --------------------
+
+  Future<List<MusharatahEntry>> getMusharatahEntries() async {
+    final db = await database;
+    final rows = await db.query(
+      'musharatah_entries',
+      orderBy: 'week_start_key DESC, topic_title ASC, day_index ASC',
+    );
+    return rows.map(MusharatahEntry.fromMap).toList();
+  }
+
+  Future<void> upsertMusharatahEntry(MusharatahEntry entry) async {
+    final db = await database;
+    await db.insert(
+      'musharatah_entries',
+      entry.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteMusharatahTopicWeek(
+    String weekStartKey,
+    String topicTitle,
+  ) async {
+    final db = await database;
+    await db.delete(
+      'musharatah_entries',
+      where: 'week_start_key = ? AND topic_title = ?',
+      whereArgs: [weekStartKey, topicTitle],
+    );
+  }
+
+  // -------------------- Mastery & Stabilization (ملکه‌سازی و تثبیت) --------------------
+
+  Future<List<MasteryTrack>> getMasteryTracks() async {
+    final db = await database;
+    final rows = await db.query('mastery_tracks', orderBy: 'id DESC');
+    return rows.map(MasteryTrack.fromMap).toList();
+  }
+
+  Future<int> insertMasteryTrack(MasteryTrack track) async {
+    final db = await database;
+    return db.insert('mastery_tracks', track.toMap());
+  }
+
+  Future<void> updateMasteryTrack(MasteryTrack track) async {
+    final db = await database;
+    await db.update(
+      'mastery_tracks',
+      track.toMap(),
+      where: 'id = ?',
+      whereArgs: [track.id],
+    );
+  }
+
+  Future<void> deleteMasteryTrack(int id) async {
+    final db = await database;
+    await db.delete('mastery_tracks', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<MasteryDayLog>> getMasteryLogs() async {
+    final db = await database;
+    final rows = await db.query('mastery_logs', orderBy: 'day_number ASC');
+    return rows.map(MasteryDayLog.fromMap).toList();
+  }
+
+  Future<void> upsertMasteryLog(MasteryDayLog log) async {
+    final db = await database;
+    await db.insert(
+      'mastery_logs',
+      log.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteMasteryLog(int trackId, int dayNumber) async {
+    final db = await database;
+    await db.delete(
+      'mastery_logs',
+      where: 'track_id = ? AND day_number = ?',
+      whereArgs: [trackId, dayNumber],
+    );
+  }
+
+  // -------------------- Finance (مدیریت مالی) --------------------
+
+  Future<List<FinanceExpenseItem>> getFinanceExpenses() async {
+    final db = await database;
+    final rows = await db.query(
+      'finance_expenses',
+      orderBy: 'date_key DESC, id DESC',
+    );
+    return rows.map(FinanceExpenseItem.fromMap).toList();
+  }
+
+  Future<int> insertFinanceExpense(FinanceExpenseItem item) async {
+    final db = await database;
+    return db.insert('finance_expenses', item.toMap());
+  }
+
+  Future<void> updateFinanceExpense(FinanceExpenseItem item) async {
+    final db = await database;
+    await db.update(
+      'finance_expenses',
+      item.toMap(),
+      where: 'id = ?',
+      whereArgs: [item.id],
+    );
+  }
+
+  Future<void> deleteFinanceExpense(int id) async {
+    final db = await database;
+    await db.delete('finance_expenses', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // -------------------- Quarterly Goals (هدف‌نویسی و محاسبه ۳ماهه) --------------------
+
+  Future<List<QuarterlyPlan>> getQuarterlyPlans() async {
+    final db = await database;
+    final rows = await db.query('quarterly_plans', orderBy: 'id DESC');
+    return rows.map(QuarterlyPlan.fromMap).toList();
+  }
+
+  Future<int> insertQuarterlyPlan(QuarterlyPlan plan) async {
+    final db = await database;
+    return db.insert('quarterly_plans', plan.toMap());
+  }
+
+  Future<void> updateQuarterlyPlan(QuarterlyPlan plan) async {
+    final db = await database;
+    await db.update(
+      'quarterly_plans',
+      plan.toMap(),
+      where: 'id = ?',
+      whereArgs: [plan.id],
+    );
+  }
+
+  Future<void> deleteQuarterlyPlan(int id) async {
+    final db = await database;
+    await db.delete('quarterly_plans', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // -------------------- Yearly Planner & Review (سالیانه) --------------------
+
+  Future<List<YearlyPlanRow>> getYearlyPlanRows() async {
+    final db = await database;
+    final rows = await db.query('yearly_plan_rows', orderBy: 'id ASC');
+    return rows.map(YearlyPlanRow.fromMap).toList();
+  }
+
+  Future<int> insertYearlyPlanRow(YearlyPlanRow row) async {
+    final db = await database;
+    return db.insert('yearly_plan_rows', row.toMap());
+  }
+
+  Future<void> updateYearlyPlanRow(YearlyPlanRow row) async {
+    final db = await database;
+    await db.update(
+      'yearly_plan_rows',
+      row.toMap(),
+      where: 'id = ?',
+      whereArgs: [row.id],
+    );
+  }
+
+  Future<void> deleteYearlyPlanRow(int id) async {
+    final db = await database;
+    await db.delete('yearly_plan_rows', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<YearlyReview>> getYearlyReviews() async {
+    final db = await database;
+    final rows = await db.query('yearly_reviews', orderBy: 'id DESC');
+    return rows.map(YearlyReview.fromMap).toList();
+  }
+
+  Future<void> upsertYearlyReview(YearlyReview review) async {
+    final db = await database;
+    await db.insert(
+      'yearly_reviews',
+      review.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  // -------------------- Daily Planner (برنامه‌ریزی روزانه) --------------------
+
+  Future<List<DailyPlanTask>> getDailyPlanTasks() async {
+    final db = await database;
+    final rows = await db.query(
+      'daily_plan_tasks',
+      orderBy: 'date_key DESC, id ASC',
+    );
+    return rows.map(DailyPlanTask.fromMap).toList();
+  }
+
+  Future<int> insertDailyPlanTask(DailyPlanTask task) async {
+    final db = await database;
+    return db.insert('daily_plan_tasks', task.toMap());
+  }
+
+  Future<void> updateDailyPlanTask(DailyPlanTask task) async {
+    final db = await database;
+    await db.update(
+      'daily_plan_tasks',
+      task.toMap(),
+      where: 'id = ?',
+      whereArgs: [task.id],
+    );
+  }
+
+  Future<void> deleteDailyPlanTask(int id) async {
+    final db = await database;
+    await db.delete('daily_plan_tasks', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<DailyPlanReflection>> getDailyPlanReflections() async {
+    final db = await database;
+    final rows =
+        await db.query('daily_plan_reflections', orderBy: 'date_key DESC');
+    return rows.map(DailyPlanReflection.fromMap).toList();
+  }
+
+  Future<void> upsertDailyPlanReflection(DailyPlanReflection reflection) async {
+    final db = await database;
+    await db.insert(
+      'daily_plan_reflections',
+      reflection.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
   // -------------------- Backup & Restore (JSON) --------------------
 
   Future<String> exportBackupJson() async {
@@ -506,11 +885,24 @@ class DatabaseHelper {
     final satanTactics =
         await db.query('satan_tactics_logs', orderBy: 'id ASC');
     final reminders = await db.query('custom_reminders', orderBy: 'id ASC');
+    final musharatah = await db.query('musharatah_entries', orderBy: 'id ASC');
+    final masteryTracks = await db.query('mastery_tracks', orderBy: 'id ASC');
+    final masteryLogs = await db.query('mastery_logs', orderBy: 'id ASC');
+    final financeExpenses =
+        await db.query('finance_expenses', orderBy: 'id ASC');
+    final quarterlyPlans = await db.query('quarterly_plans', orderBy: 'id ASC');
+    final yearlyPlanRows =
+        await db.query('yearly_plan_rows', orderBy: 'id ASC');
+    final yearlyReviews = await db.query('yearly_reviews', orderBy: 'id ASC');
+    final dailyPlanTasks =
+        await db.query('daily_plan_tasks', orderBy: 'id ASC');
+    final dailyPlanReflections =
+        await db.query('daily_plan_reflections', orderBy: 'date_key ASC');
     final settings = await getSettings();
 
     final payload = {
       'app': 'mohandes_talabeh',
-      'backup_version': 4,
+      'backup_version': 5,
       'exported_at': DateTime.now().toIso8601String(),
       'settings': settings.toJson(),
       'habits': habits,
@@ -520,6 +912,15 @@ class DatabaseHelper {
       'motivation_logs': motivationLogs,
       'satan_tactics_logs': satanTactics,
       'custom_reminders': reminders,
+      'musharatah_entries': musharatah,
+      'mastery_tracks': masteryTracks,
+      'mastery_logs': masteryLogs,
+      'finance_expenses': financeExpenses,
+      'quarterly_plans': quarterlyPlans,
+      'yearly_plan_rows': yearlyPlanRows,
+      'yearly_reviews': yearlyReviews,
+      'daily_plan_tasks': dailyPlanTasks,
+      'daily_plan_reflections': dailyPlanReflections,
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
@@ -554,10 +955,46 @@ class DatabaseHelper {
     final reminders =
         ((decoded['custom_reminders'] as List?) ?? [])
             .cast<Map<String, dynamic>>();
+    final musharatah =
+        ((decoded['musharatah_entries'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
+    final masteryTracks =
+        ((decoded['mastery_tracks'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
+    final masteryLogs =
+        ((decoded['mastery_logs'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
+    final financeExpenses =
+        ((decoded['finance_expenses'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
+    final quarterlyPlans =
+        ((decoded['quarterly_plans'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
+    final yearlyPlanRows =
+        ((decoded['yearly_plan_rows'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
+    final yearlyReviews =
+        ((decoded['yearly_reviews'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
+    final dailyPlanTasks =
+        ((decoded['daily_plan_tasks'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
+    final dailyPlanReflections =
+        ((decoded['daily_plan_reflections'] as List?) ?? [])
+            .cast<Map<String, dynamic>>();
     final settingsMap = decoded['settings'] as Map<String, dynamic>?;
 
     final db = await database;
     await db.transaction((txn) async {
+      await txn.delete('daily_plan_reflections');
+      await txn.delete('daily_plan_tasks');
+      await txn.delete('yearly_reviews');
+      await txn.delete('yearly_plan_rows');
+      await txn.delete('quarterly_plans');
+      await txn.delete('finance_expenses');
+      await txn.delete('mastery_logs');
+      await txn.delete('mastery_tracks');
+      await txn.delete('musharatah_entries');
       await txn.delete('custom_reminders');
       await txn.delete('satan_tactics_logs');
       await txn.delete('motivation_logs');
@@ -574,6 +1011,7 @@ class DatabaseHelper {
           'small_bite': h['small_bite'],
           'special_bite': h['special_bite'],
           'emergency_bite': h['emergency_bite'],
+          'final_bite': h['final_bite'] ?? '',
           'created_at': h['created_at'],
           'is_archived': h['is_archived'] ?? 0,
           'next_chelle_pending': h['next_chelle_pending'] ?? 0,
@@ -618,6 +1056,10 @@ class DatabaseHelper {
           'milestone_day': a['milestone_day'],
           'strengths': a['strengths'] ?? '',
           'weaknesses': a['weaknesses'] ?? '',
+          'early_special': a['early_special'] ?? 0,
+          'early_emergency': a['early_emergency'] ?? 0,
+          'excessive_special': a['excessive_special'] ?? 0,
+          'excessive_emergency': a['excessive_emergency'] ?? 0,
           'created_at': a['created_at'],
         });
       }
@@ -665,6 +1107,126 @@ class DatabaseHelper {
           'minute': s.notificationMinute,
           'enabled': s.notificationEnabled ? 1 : 0,
           'created_at': DateTime.now().toIso8601String(),
+        });
+      }
+
+      for (final r in musharatah) {
+        await txn.insert('musharatah_entries', {
+          'id': r['id'],
+          'week_start_key': r['week_start_key'],
+          'topic_title': r['topic_title'],
+          'small_bite': r['small_bite'] ?? '',
+          'day_index': r['day_index'],
+          'cond_fajr': r['cond_fajr'] ?? 0,
+          'cond_zuhr': r['cond_zuhr'] ?? 0,
+          'cond_maghrib': r['cond_maghrib'] ?? 0,
+          'calc_zuhr_done': r['calc_zuhr_done'] ?? 0,
+          'calc_zuhr_note': r['calc_zuhr_note'] ?? '',
+          'calc_maghrib_done': r['calc_maghrib_done'] ?? 0,
+          'calc_maghrib_note': r['calc_maghrib_note'] ?? '',
+          'calc_sleep_done': r['calc_sleep_done'] ?? 0,
+          'calc_sleep_note': r['calc_sleep_note'] ?? '',
+          'updated_at': r['updated_at'],
+        });
+      }
+
+      for (final t in masteryTracks) {
+        await txn.insert('mastery_tracks', {
+          'id': t['id'],
+          'habit_id': t['habit_id'],
+          'track_type': t['track_type'],
+          'title': t['title'],
+          'final_bite': t['final_bite'],
+          'special_bite': t['special_bite'] ?? '',
+          'emergency_bite': t['emergency_bite'] ?? 'ندارد',
+          'start_date': t['start_date'],
+          'attempt_number': t['attempt_number'] ?? 1,
+          'status': t['status'],
+          'created_at': t['created_at'],
+        });
+      }
+
+      for (final ml in masteryLogs) {
+        await txn.insert('mastery_logs', {
+          'id': ml['id'],
+          'track_id': ml['track_id'],
+          'day_number': ml['day_number'],
+          'date_key': ml['date_key'],
+          'bite_type': ml['bite_type'],
+          'updated_at': ml['updated_at'],
+        });
+      }
+
+      for (final f in financeExpenses) {
+        await txn.insert('finance_expenses', {
+          'id': f['id'],
+          'title': f['title'],
+          'amount_toman': f['amount_toman'] ?? 0,
+          'date_key': f['date_key'],
+          'decision': f['decision'],
+          'note': f['note'] ?? '',
+          'created_at': f['created_at'],
+        });
+      }
+
+      for (final q in quarterlyPlans) {
+        await txn.insert('quarterly_plans', {
+          'id': q['id'],
+          'quarter_title': q['quarter_title'],
+          'date_key': q['date_key'],
+          'god_json': q['god_json'] ?? '{}',
+          'business_json': q['business_json'] ?? '{}',
+          'recreation_json': q['recreation_json'] ?? '{}',
+          'created_at': q['created_at'],
+        });
+      }
+
+      for (final yr in yearlyPlanRows) {
+        await txn.insert('yearly_plan_rows', {
+          'id': yr['id'],
+          'calendar_type': yr['calendar_type'],
+          'year_label': yr['year_label'],
+          'title': yr['title'],
+          'months_json': yr['months_json'] ?? '{}',
+          'created_at': yr['created_at'],
+        });
+      }
+
+      for (final rv in yearlyReviews) {
+        await txn.insert('yearly_reviews', {
+          'id': rv['id'],
+          'year_label': rv['year_label'],
+          'god_victories': rv['god_victories'] ?? '',
+          'god_defeats': rv['god_defeats'] ?? '',
+          'livelihood_victories': rv['livelihood_victories'] ?? '',
+          'livelihood_defeats': rv['livelihood_defeats'] ?? '',
+          'halal_victories': rv['halal_victories'] ?? '',
+          'halal_defeats': rv['halal_defeats'] ?? '',
+          'updated_at': rv['updated_at'],
+        });
+      }
+
+      for (final dt in dailyPlanTasks) {
+        await txn.insert('daily_plan_tasks', {
+          'id': dt['id'],
+          'date_key': dt['date_key'],
+          'slot': dt['slot'],
+          'title': dt['title'],
+          'predicted_time': dt['predicted_time'] ?? '',
+          'actual_time': dt['actual_time'] ?? '',
+          'status': dt['status'] ?? 'pending',
+          'created_at': dt['created_at'],
+        });
+      }
+
+      for (final dr in dailyPlanReflections) {
+        await txn.insert('daily_plan_reflections', {
+          'date_key': dr['date_key'],
+          'done_analysis': dr['done_analysis'] ?? '',
+          'deleted_analysis': dr['deleted_analysis'] ?? '',
+          'later_analysis': dr['later_analysis'] ?? '',
+          'day_summary': dr['day_summary'] ?? '',
+          'updated_at': dr['updated_at'],
         });
       }
 

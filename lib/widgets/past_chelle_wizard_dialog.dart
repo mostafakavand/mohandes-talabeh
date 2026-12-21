@@ -34,6 +34,7 @@ Future<void> handleCreateHabitFlow(
       smallBite: res.smallBite,
       specialBite: res.specialBite,
       emergencyBite: res.emergencyBite,
+      finalBite: res.finalBite,
       activateImmediately: res.activateImmediately,
     );
   }
@@ -635,6 +636,7 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
       activeEmergencyBite: _activeEmergencyCtrl.text.trim().isEmpty
           ? 'ندارد'
           : _activeEmergencyCtrl.text.trim(),
+      finalBite: widget.formResult.finalBite,
       activeDayLogs: _activeDayLogs,
     );
 

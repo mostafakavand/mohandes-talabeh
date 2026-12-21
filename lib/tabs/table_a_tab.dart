@@ -28,7 +28,14 @@ class TableATab extends StatefulWidget {
 class _TableATabState extends State<TableATab> {
   String _selectedCategory = 'همه';
 
-  static const _categories = ['همه', ...AppConstants.tableACategories];
+  static List<String> _buildCategories(List<Habit> habits) {
+    final set = <String>{'همه', ...AppConstants.tableACategories};
+    for (final h in habits) {
+      final c = h.category.trim();
+      if (c.isNotEmpty) set.add(c);
+    }
+    return set.toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +125,7 @@ class _TableATabState extends State<TableATab> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: _categories.map((cat) {
+                children: _buildCategories(controller.habits).map((cat) {
                   final selected = _selectedCategory == cat;
                   return Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
@@ -296,6 +303,14 @@ class _TableATabState extends State<TableATab> {
                         text: habit.emergencyBite,
                         color: AppColors.emergencyBite,
                       ),
+                      if (habit.finalBite.trim().isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        _BiteSummaryLine(
+                          label: 'نهایی',
+                          text: habit.finalBite,
+                          color: AppColors.turquoise,
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       Row(
                         children: [
@@ -340,6 +355,7 @@ class _TableATabState extends State<TableATab> {
                                     smallBite: res.smallBite,
                                     specialBite: res.specialBite,
                                     emergencyBite: res.emergencyBite,
+                                    finalBite: res.finalBite,
                                   ),
                                 );
                               }

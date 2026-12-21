@@ -1935,6 +1935,24 @@ class _CycleAnalysisDialogState extends State<_CycleAnalysisDialog> {
   final _formKey = GlobalKey<FormState>();
   final _strengthsCtrl = TextEditingController();
   final _weaknessesCtrl = TextEditingController();
+  late bool _earlySpecial;
+  late bool _earlyEmergency;
+  late bool _excessiveSpecial;
+  late bool _excessiveEmergency;
+
+  @override
+  void initState() {
+    super.initState();
+    final flags = ChelleEngine.computeCycleWarningFlags(
+      cycle: widget.cycle,
+      logs: widget.controller.logs,
+      todayKey: widget.controller.todayKey,
+    );
+    _earlySpecial = flags.earlySpecial;
+    _earlyEmergency = flags.earlyEmergency;
+    _excessiveSpecial = flags.excessiveSpecial;
+    _excessiveEmergency = flags.excessiveEmergency;
+  }
 
   @override
   void dispose() {
@@ -2063,6 +2081,62 @@ class _CycleAnalysisDialogState extends State<_CycleAnalysisDialog> {
                   ),
                 ),
               ],
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: pal.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: pal.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'شاخص‌های هشدار دوره (جدول تحلیل‌ها):',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: pal.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _warningFlagChip(
+                          pal: pal,
+                          label: 'ویژه زود هنگام',
+                          selected: _earlySpecial,
+                          onSelected: (v) => setState(() => _earlySpecial = v),
+                        ),
+                        _warningFlagChip(
+                          pal: pal,
+                          label: 'اضطراری زود هنگام',
+                          selected: _earlyEmergency,
+                          onSelected: (v) =>
+                              setState(() => _earlyEmergency = v),
+                        ),
+                        _warningFlagChip(
+                          pal: pal,
+                          label: 'ویژه بیش از حد',
+                          selected: _excessiveSpecial,
+                          onSelected: (v) =>
+                              setState(() => _excessiveSpecial = v),
+                        ),
+                        _warningFlagChip(
+                          pal: pal,
+                          label: 'اضطراری بیش از حد',
+                          selected: _excessiveEmergency,
+                          onSelected: (v) =>
+                              setState(() => _excessiveEmergency = v),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 14),
               TextFormField(
                 controller: _strengthsCtrl,
@@ -2095,6 +2169,10 @@ class _CycleAnalysisDialogState extends State<_CycleAnalysisDialog> {
                     milestoneDay: widget.milestoneDay,
                     strengths: _strengthsCtrl.text.trim(),
                     weaknesses: _weaknessesCtrl.text.trim(),
+                    earlySpecial: _earlySpecial,
+                    earlyEmergency: _earlyEmergency,
+                    excessiveSpecial: _excessiveSpecial,
+                    excessiveEmergency: _excessiveEmergency,
                   );
                   if (!context.mounted) return;
                   Navigator.of(context).pop();
@@ -2107,6 +2185,30 @@ class _CycleAnalysisDialogState extends State<_CycleAnalysisDialog> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _warningFlagChip({
+    required AppPalette pal,
+    required String label,
+    required bool selected,
+    required ValueChanged<bool> onSelected,
+  }) {
+    return FilterChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: onSelected,
+      selectedColor: pal.dangerSoft,
+      checkmarkColor: AppColors.danger,
+      labelStyle: TextStyle(
+        fontSize: 11,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        color: selected ? AppColors.danger : pal.textSecondary,
+      ),
+      side: BorderSide(
+        color: selected ? AppColors.danger : pal.border,
+      ),
+      visualDensity: VisualDensity.compact,
     );
   }
 }

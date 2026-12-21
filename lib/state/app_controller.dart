@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 
 import '../data/database_helper.dart';
+import '../models/extended_models.dart';
 import '../models/models.dart';
 import '../utils/jalali_utils.dart';
 import '../utils/list_ext.dart';
@@ -25,6 +26,15 @@ class AppController extends ChangeNotifier {
   List<MotivationLog> motivationLogs = [];
   List<SatanTacticEntry> satanTactics = [];
   List<CustomReminder> reminders = [];
+  List<MusharatahEntry> musharatahEntries = [];
+  List<MasteryTrack> masteryTracks = [];
+  List<MasteryDayLog> masteryLogs = [];
+  List<FinanceExpenseItem> financeExpenses = [];
+  List<QuarterlyPlan> quarterlyPlans = [];
+  List<YearlyPlanRow> yearlyPlanRows = [];
+  List<YearlyReview> yearlyReviews = [];
+  List<DailyPlanTask> dailyPlanTasks = [];
+  List<DailyPlanReflection> dailyPlanReflections = [];
   Set<int> pendingNextChelleHabitIds = {};
   AppSettings settings = const AppSettings();
   bool consecutiveFailureMotivationBanner = false;
@@ -106,6 +116,15 @@ class AppController extends ChangeNotifier {
     motivationLogs = await _db.getMotivationLogs();
     satanTactics = await _db.getSatanTactics();
     reminders = await _db.getReminders();
+    musharatahEntries = await _db.getMusharatahEntries();
+    masteryTracks = await _db.getMasteryTracks();
+    masteryLogs = await _db.getMasteryLogs();
+    financeExpenses = await _db.getFinanceExpenses();
+    quarterlyPlans = await _db.getQuarterlyPlans();
+    yearlyPlanRows = await _db.getYearlyPlanRows();
+    yearlyReviews = await _db.getYearlyReviews();
+    dailyPlanTasks = await _db.getDailyPlanTasks();
+    dailyPlanReflections = await _db.getDailyPlanReflections();
     pendingNextChelleHabitIds = await _db.getPendingNextChelleHabitIds();
     settings = await _db.getSettings();
   }
@@ -349,6 +368,7 @@ class AppController extends ChangeNotifier {
     required String smallBite,
     required String specialBite,
     required String emergencyBite,
+    String finalBite = '',
     bool activateImmediately = true,
   }) async {
     final normalizedEmergency =
@@ -360,6 +380,7 @@ class AppController extends ChangeNotifier {
       smallBite: smallBite.trim(),
       specialBite: specialBite.trim(),
       emergencyBite: normalizedEmergency,
+      finalBite: finalBite.trim(),
       createdAt: nowIso,
     ));
 
@@ -388,6 +409,7 @@ class AppController extends ChangeNotifier {
     required String activeSmallBite,
     required String activeSpecialBite,
     required String activeEmergencyBite,
+    String finalBite = '',
     required Map<String, BiteType> activeDayLogs,
   }) async {
     final nowIso = DateTime.now().toIso8601String();
@@ -397,6 +419,7 @@ class AppController extends ChangeNotifier {
       smallBite: activeSmallBite.trim(),
       specialBite: activeSpecialBite.trim(),
       emergencyBite: activeEmergencyBite.trim(),
+      finalBite: finalBite.trim(),
       createdAt: nowIso,
       initialFailures: initialFailures,
     ));
@@ -854,6 +877,10 @@ class AppController extends ChangeNotifier {
     required int milestoneDay,
     required String strengths,
     required String weaknesses,
+    bool earlySpecial = false,
+    bool earlyEmergency = false,
+    bool excessiveSpecial = false,
+    bool excessiveEmergency = false,
   }) async {
     await _db.upsertAnalysis(CycleAnalysis(
       habitId: habitId,
@@ -861,10 +888,273 @@ class AppController extends ChangeNotifier {
       milestoneDay: milestoneDay,
       strengths: strengths.trim(),
       weaknesses: weaknesses.trim(),
+      earlySpecial: earlySpecial,
+      earlyEmergency: earlyEmergency,
+      excessiveSpecial: excessiveSpecial,
+      excessiveEmergency: excessiveEmergency,
       createdAt: DateTime.now().toIso8601String(),
     ));
     await _reloadData();
     await rescheduleNotifications();
+    notifyListeners();
+  }
+
+  // -------------------- جدول مشارطه و محاسبه (هفتگی) --------------------
+
+  Future<void> upsertMusharatahEntry(MusharatahEntry entry) async {
+    await _db.upsertMusharatahEntry(entry);
+    await _reloadData();
+    notifyListeners();
+  }
+
+  Future<void> deleteMusharatahTopicWeek(
+    String weekStartKey,
+    String topicTitle,
+  ) async {
+    await _db.deleteMusharatahTopicWeek(weekStartKey, topicTitle);
+    await _reloadData();
+    notifyListeners();
+  }
+
+  // -------------------- جداول ملکه‌سازی و تثبیت (۳۶۰ روز / ۹ چله) --------------------
+
+  Future<int> createMasteryTrack({
+    int? habitId,
+    required MasteryTrackType trackType,
+    required String title,
+    required String finalBite,
+    String specialBite = '',
+    String emergencyBite = 'ندارد',
+    String? startDateKey,
+  }) async {
+    final id = await _db.insertMasteryTrack(MasteryTrack(
+      habitId: habitId,
+      trackType: trackType,
+      title: title.trim(),
+      finalBite: finalBite.trim(),
+      specialBite: specialBite.trim(),
+      emergencyBite: emergencyBite.trim().isEmpty ? 'ندارد' : emergencyBite.trim(),
+      startDate: startDateKey ?? todayKey,
+      createdAt: DateTime.now().toIso8601String(),
+    ));
+    await _reloadData();
+    notifyListeners();
+    return id;
+  }
+
+  Future<void> deleteMasteryTrack(int trackId) async {
+    await _db.deleteMasteryTrack(trackId);
+    await _reloadData();
+    notifyListeners();
+  }
+
+  Future<({bool ok, String? error, bool justCompleted360})> recordMasteryDay({
+    required MasteryTrack track,
+    required int dayNumber,
+    required BiteType biteType,
+  }) async {
+    if (track.id == null) {
+      return (ok: false, error: 'مسیر معتبر یافت نشد.', justCompleted360: false);
+    }
+
+    if (biteType == BiteType.missed) {
+      await _db.updateMasteryTrack(track.copyWith(status: CycleStatus.broken));
+      await _db.insertMasteryTrack(MasteryTrack(
+        habitId: track.habitId,
+        trackType: track.trackType,
+        title: track.title,
+        finalBite: track.finalBite,
+        specialBite: track.specialBite,
+        emergencyBite: track.emergencyBite,
+        startDate: todayKey,
+        attemptNumber: track.attemptNumber + 1,
+        status: CycleStatus.active,
+        createdAt: DateTime.now().toIso8601String(),
+      ));
+      await _reloadData();
+      notifyListeners();
+      return (ok: true, error: null, justCompleted360: false);
+    }
+
+    if (track.trackType == MasteryTrackType.stabilization &&
+        biteType != BiteType.small) {
+      return (
+        ok: false,
+        error: 'در جدول تثبیت فقط انجام «لقمه نهایی» ثبت می‌شود.',
+        justCompleted360: false,
+      );
+    }
+
+    final subChelleIdx = (dayNumber - 1) ~/ 40;
+    final subCounts = ChelleEngine.countMasteryBitesInSubChelle(
+      trackId: track.id!,
+      chelleIndexZeroBased: subChelleIdx,
+      logs: masteryLogs,
+      excludeDayNumber: dayNumber,
+    );
+
+    if (biteType == BiteType.special) {
+      if (!track.hasSpecialBite) {
+        return (
+          ok: false,
+          error: 'برای این ملکه لقمه ویژه تعریف نشده است.',
+          justCompleted360: false,
+        );
+      }
+      if (subCounts.special >= ChelleCycle.maxSpecialBites) {
+        return (
+          ok: false,
+          error: 'سهمیه ۷ لقمه ویژه در این چله تمام شده است.',
+          justCompleted360: false,
+        );
+      }
+    }
+
+    if (biteType == BiteType.emergency) {
+      if (!track.hasEmergencyBite) {
+        return (
+          ok: false,
+          error: 'این ملکه لقمه اضطراری ندارد.',
+          justCompleted360: false,
+        );
+      }
+      if (subCounts.emergency >= ChelleCycle.maxEmergencyBites) {
+        return (
+          ok: false,
+          error: 'سهمیه ۱ لقمه اضطراری در این چله تمام شده است.',
+          justCompleted360: false,
+        );
+      }
+    }
+
+    final dKey = JalaliUtils.addDays(track.startDate, dayNumber - 1);
+    await _db.upsertMasteryLog(MasteryDayLog(
+      trackId: track.id!,
+      dayNumber: dayNumber,
+      dateKey: dKey,
+      biteType: biteType,
+      updatedAt: DateTime.now().toIso8601String(),
+    ));
+    await _reloadData();
+
+    final completedCount = masteryLogs
+        .where((l) => l.trackId == track.id && l.biteType.isCompleted)
+        .length;
+    var finished = false;
+    if (completedCount >= MasteryTrack.totalDays &&
+        track.status == CycleStatus.active) {
+      await _db.updateMasteryTrack(track.copyWith(status: CycleStatus.completed));
+      await _reloadData();
+      finished = true;
+    }
+    notifyListeners();
+    return (ok: true, error: null, justCompleted360: finished);
+  }
+
+  Future<void> clearMasteryDay(int trackId, int dayNumber) async {
+    await _db.deleteMasteryLog(trackId, dayNumber);
+    await _reloadData();
+    notifyListeners();
+  }
+
+  // -------------------- جدول مدیریت مالی --------------------
+
+  Future<void> saveFinanceExpense(FinanceExpenseItem item) async {
+    if (item.id == null) {
+      await _db.insertFinanceExpense(item);
+    } else {
+      await _db.updateFinanceExpense(item);
+    }
+    await _reloadData();
+    notifyListeners();
+  }
+
+  Future<void> deleteFinanceExpense(int id) async {
+    await _db.deleteFinanceExpense(id);
+    await _reloadData();
+    notifyListeners();
+  }
+
+  // -------------------- هدف‌نویسی و محاسبه ۳ماهه --------------------
+
+  Future<int> saveQuarterlyPlan(QuarterlyPlan plan) async {
+    int id;
+    if (plan.id == null) {
+      id = await _db.insertQuarterlyPlan(plan);
+    } else {
+      await _db.updateQuarterlyPlan(plan);
+      id = plan.id!;
+    }
+    await _reloadData();
+    notifyListeners();
+    return id;
+  }
+
+  Future<void> deleteQuarterlyPlan(int id) async {
+    await _db.deleteQuarterlyPlan(id);
+    await _reloadData();
+    notifyListeners();
+  }
+
+  // -------------------- برنامه‌ریزی و محاسبه سالیانه --------------------
+
+  Future<void> saveYearlyPlanRow(YearlyPlanRow row) async {
+    if (row.id == null) {
+      await _db.insertYearlyPlanRow(row);
+    } else {
+      await _db.updateYearlyPlanRow(row);
+    }
+    await _reloadData();
+    notifyListeners();
+  }
+
+  Future<void> deleteYearlyPlanRow(int id) async {
+    await _db.deleteYearlyPlanRow(id);
+    await _reloadData();
+    notifyListeners();
+  }
+
+  Future<void> saveYearlyReview(YearlyReview review) async {
+    await _db.upsertYearlyReview(review);
+    await _reloadData();
+    notifyListeners();
+  }
+
+  // -------------------- برنامه‌ریزی روزانه --------------------
+
+  Future<void> saveDailyPlanTask(DailyPlanTask task) async {
+    if (task.id == null) {
+      await _db.insertDailyPlanTask(task);
+    } else {
+      await _db.updateDailyPlanTask(task);
+    }
+    await _reloadData();
+    notifyListeners();
+  }
+
+  Future<void> deleteDailyPlanTask(int id) async {
+    await _db.deleteDailyPlanTask(id);
+    await _reloadData();
+    notifyListeners();
+  }
+
+  Future<void> moveDailyTaskToDate(DailyPlanTask task, String targetDateKey) async {
+    await _db.insertDailyPlanTask(DailyPlanTask(
+      dateKey: targetDateKey,
+      slot: task.slot,
+      title: task.title,
+      predictedTime: task.predictedTime,
+      actualTime: '',
+      status: DailyTaskStatus.pending,
+      createdAt: DateTime.now().toIso8601String(),
+    ));
+    await _reloadData();
+    notifyListeners();
+  }
+
+  Future<void> saveDailyPlanReflection(DailyPlanReflection reflection) async {
+    await _db.upsertDailyPlanReflection(reflection);
+    await _reloadData();
     notifyListeners();
   }
 

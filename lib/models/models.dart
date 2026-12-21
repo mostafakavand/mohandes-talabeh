@@ -109,6 +109,7 @@ class Habit {
   final String smallBite;
   final String specialBite;
   final String emergencyBite;
+  final String finalBite;
   final String createdAt;
   final bool isArchived;
   final int initialFailures;
@@ -120,6 +121,7 @@ class Habit {
     required this.smallBite,
     required this.specialBite,
     required this.emergencyBite,
+    this.finalBite = '',
     required this.createdAt,
     this.isArchived = false,
     this.initialFailures = 0,
@@ -135,6 +137,7 @@ class Habit {
     String? smallBite,
     String? specialBite,
     String? emergencyBite,
+    String? finalBite,
     String? createdAt,
     bool? isArchived,
     int? initialFailures,
@@ -146,6 +149,7 @@ class Habit {
       smallBite: smallBite ?? this.smallBite,
       specialBite: specialBite ?? this.specialBite,
       emergencyBite: emergencyBite ?? this.emergencyBite,
+      finalBite: finalBite ?? this.finalBite,
       createdAt: createdAt ?? this.createdAt,
       isArchived: isArchived ?? this.isArchived,
       initialFailures: initialFailures ?? this.initialFailures,
@@ -159,6 +163,7 @@ class Habit {
         'small_bite': smallBite,
         'special_bite': specialBite,
         'emergency_bite': emergencyBite,
+        'final_bite': finalBite,
         'created_at': createdAt,
         'is_archived': isArchived ? 1 : 0,
         'initial_failures': initialFailures,
@@ -171,6 +176,7 @@ class Habit {
         smallBite: map['small_bite'] as String,
         specialBite: map['special_bite'] as String,
         emergencyBite: map['emergency_bite'] as String,
+        finalBite: (map['final_bite'] as String?) ?? '',
         createdAt: map['created_at'] as String,
         isArchived: (map['is_archived'] as int? ?? 0) == 1,
         initialFailures: (map['initial_failures'] as int?) ?? 0,
@@ -528,9 +534,13 @@ class CycleAnalysis {
   final int? id;
   final int habitId;
   final int cycleId;
-  final int milestoneDay; // 10, 20, or 30
+  final int milestoneDay; // 10, 20, or 30, 40
   final String strengths;
   final String weaknesses;
+  final bool earlySpecial;
+  final bool earlyEmergency;
+  final bool excessiveSpecial;
+  final bool excessiveEmergency;
   final String createdAt;
 
   const CycleAnalysis({
@@ -540,6 +550,10 @@ class CycleAnalysis {
     required this.milestoneDay,
     required this.strengths,
     required this.weaknesses,
+    this.earlySpecial = false,
+    this.earlyEmergency = false,
+    this.excessiveSpecial = false,
+    this.excessiveEmergency = false,
     required this.createdAt,
   });
 
@@ -550,6 +564,10 @@ class CycleAnalysis {
         'milestone_day': milestoneDay,
         'strengths': strengths,
         'weaknesses': weaknesses,
+        'early_special': earlySpecial ? 1 : 0,
+        'early_emergency': earlyEmergency ? 1 : 0,
+        'excessive_special': excessiveSpecial ? 1 : 0,
+        'excessive_emergency': excessiveEmergency ? 1 : 0,
         'created_at': createdAt,
       };
 
@@ -560,6 +578,10 @@ class CycleAnalysis {
         milestoneDay: map['milestone_day'] as int,
         strengths: (map['strengths'] as String?) ?? '',
         weaknesses: (map['weaknesses'] as String?) ?? '',
+        earlySpecial: (map['early_special'] as int? ?? 0) == 1,
+        earlyEmergency: (map['early_emergency'] as int? ?? 0) == 1,
+        excessiveSpecial: (map['excessive_special'] as int? ?? 0) == 1,
+        excessiveEmergency: (map['excessive_emergency'] as int? ?? 0) == 1,
         createdAt: map['created_at'] as String,
       );
 }

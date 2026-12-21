@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chelle_habits/data/preset_habits.dart';
+import 'package:chelle_habits/models/extended_models.dart';
 import 'package:chelle_habits/models/models.dart';
 import 'package:chelle_habits/services/chelle_engine.dart';
 import 'package:chelle_habits/services/update_service.dart';
@@ -309,6 +310,268 @@ void main() {
         ),
         isNull,
       );
+    });
+  });
+
+  group('v2.0.0 extended models and ChelleEngine helpers', () {
+    test('detects early and excessive bite warnings in computeCycleWarningFlags', () {
+      const cycle = ChelleCycle(
+        id: 100,
+        habitId: 9,
+        cycleNumber: 1,
+        attemptNumber: 1,
+        startDate: '2026-03-21',
+        status: CycleStatus.active,
+        smallBite: 'کوچک',
+        specialBite: 'ویژه',
+        emergencyBite: 'اضطراری',
+        createdAt: '2026-03-21T00:00:00Z',
+      );
+
+      final warningLogs = [
+        for (var i = 0; i < 7; i++)
+          HabitLog(
+            id: i + 1,
+            habitId: 9,
+            cycleId: 100,
+            dateKey: JalaliUtils.addDays('2026-03-21', i + 2),
+            biteType: BiteType.special,
+            updatedAt: '',
+          ),
+        HabitLog(
+          id: 99,
+          habitId: 9,
+          cycleId: 100,
+          dateKey: JalaliUtils.addDays('2026-03-21', 10),
+          biteType: BiteType.emergency,
+          updatedAt: '',
+        ),
+      ];
+
+      final flags = ChelleEngine.computeCycleWarningFlags(
+        cycle: cycle,
+        logs: warningLogs,
+        todayKey: JalaliUtils.addDays('2026-03-21', 14),
+      );
+      expect(flags.earlySpecial, isTrue);
+      expect(flags.earlyEmergency, isTrue);
+      expect(flags.excessiveSpecial, isTrue);
+      expect(flags.excessiveEmergency, isTrue);
+
+      final cleanLogs = [
+        HabitLog(
+          id: 1,
+          habitId: 9,
+          cycleId: 100,
+          dateKey: '2026-03-21',
+          biteType: BiteType.small,
+          updatedAt: '',
+        ),
+      ];
+      final cleanFlags = ChelleEngine.computeCycleWarningFlags(
+        cycle: cycle,
+        logs: cleanLogs,
+        todayKey: '2026-03-25',
+      );
+      expect(cleanFlags.earlySpecial, isFalse);
+      expect(cleanFlags.earlyEmergency, isFalse);
+      expect(cleanFlags.excessiveSpecial, isFalse);
+      expect(cleanFlags.excessiveEmergency, isFalse);
+    });
+
+    test('computes Saturday week start and mastery sub-chelle counts', () {
+      // 2026-03-21 برابر ۱ فروردین ۱۴۰۵ (شنبه)
+      expect(ChelleEngine.weekStartSaturdayKey('2026-03-21'), '2026-03-21');
+      expect(ChelleEngine.weekStartSaturdayKey('2026-03-25'), '2026-03-21');
+      expect(ChelleEngine.weekStartSaturdayKey('2026-03-27'), '2026-03-21');
+
+      final masteryLogs = [
+        const MasteryDayLog(
+          trackId: 7,
+          dayNumber: 1,
+          dateKey: '2026-03-21',
+          biteType: BiteType.small,
+          updatedAt: '',
+        ),
+        const MasteryDayLog(
+          trackId: 7,
+          dayNumber: 20,
+          dateKey: '2026-04-09',
+          biteType: BiteType.special,
+          updatedAt: '',
+        ),
+        const MasteryDayLog(
+          trackId: 7,
+          dayNumber: 40,
+          dateKey: '2026-04-29',
+          biteType: BiteType.emergency,
+          updatedAt: '',
+        ),
+        const MasteryDayLog(
+          trackId: 7,
+          dayNumber: 41,
+          dateKey: '2026-04-30',
+          biteType: BiteType.special,
+          updatedAt: '',
+        ),
+      ];
+
+      final sub1 = ChelleEngine.countMasteryBitesInSubChelle(
+        trackId: 7,
+        chelleIndexZeroBased: 0,
+        logs: masteryLogs,
+      );
+      expect(sub1.small, 1);
+      expect(sub1.special, 1);
+      expect(sub1.emergency, 1);
+
+      final sub2 = ChelleEngine.countMasteryBitesInSubChelle(
+        trackId: 7,
+        chelleIndexZeroBased: 1,
+        logs: masteryLogs,
+      );
+      expect(sub2.small, 0);
+      expect(sub2.special, 1);
+      expect(sub2.emergency, 0);
+    });
+
+    test('uses PDF page 15 order for hijri months starting at Ramadan', () {
+      expect(YearlyPlannerConstants.jalaliMonths.length, 12);
+      expect(YearlyPlannerConstants.jalaliMonths.first, 'فروردین');
+      expect(YearlyPlannerConstants.jalaliMonths.last, 'اسفند');
+      expect(YearlyPlannerConstants.hijriMonths.length, 12);
+      expect(YearlyPlannerConstants.hijriMonths.first, 'رمضان');
+      expect(YearlyPlannerConstants.hijriMonths.last, 'شعبان');
+    });
+
+    test('serializes Habit finalBite, CycleAnalysis flags, and all extended models', () {
+      const habit = Habit(
+        id: 11,
+        title: 'حفظ زبان',
+        category: 'روابط اجتماعی',
+        smallBite: 'سکوت',
+        specialBite: 'استغفار',
+        emergencyBite: 'ندارد',
+        finalBite: 'تسلط کامل بر گفتار',
+        createdAt: '2026-03-21T00:00:00Z',
+      );
+      expect(Habit.fromMap(habit.toMap()).finalBite, 'تسلط کامل بر گفتار');
+
+      const analysis = CycleAnalysis(
+        id: 3,
+        habitId: 11,
+        cycleId: 2,
+        milestoneDay: 20,
+        strengths: 'انگیزه بالا',
+        weaknesses: 'کمبود خواب',
+        earlySpecial: true,
+        earlyEmergency: false,
+        excessiveSpecial: true,
+        excessiveEmergency: false,
+        createdAt: '2026-04-09T00:00:00Z',
+      );
+      final rtAnalysis = CycleAnalysis.fromMap(analysis.toMap());
+      expect(rtAnalysis.earlySpecial, isTrue);
+      expect(rtAnalysis.earlyEmergency, isFalse);
+      expect(rtAnalysis.excessiveSpecial, isTrue);
+      expect(rtAnalysis.excessiveEmergency, isFalse);
+
+      const mush = MusharatahEntry(
+        weekStartDateKey: '2026-03-21',
+        topicTitle: 'ترک غیبت',
+        smallBite: 'صلوات هنگام شروع',
+        dayIndex: 2,
+        condFajr: true,
+        calcZuhrDone: true,
+        calcZuhrNote: 'خوب بود',
+        updatedAt: '2026-03-23T12:00:00Z',
+      );
+      final rtMush = MusharatahEntry.fromMap(mush.toMap());
+      expect(rtMush.topicTitle, 'ترک غیبت');
+      expect(rtMush.condFajr, isTrue);
+      expect(rtMush.calcZuhrNote, 'خوب بود');
+
+      const track = MasteryTrack(
+        habitId: 11,
+        trackType: MasteryTrackType.stabilization,
+        title: 'نماز اول وقت',
+        finalBite: 'اقامه در اول وقت',
+        startDate: '2026-03-21',
+        attemptNumber: 2,
+        createdAt: '2026-03-21T00:00:00Z',
+      );
+      final rtTrack = MasteryTrack.fromMap(track.toMap());
+      expect(rtTrack.trackType, MasteryTrackType.stabilization);
+      expect(rtTrack.attemptNumber, 2);
+
+      const finance = FinanceExpenseItem(
+        title: 'اشتراک اضافی',
+        amountToman: 450000,
+        dateKey: '2026-03-21',
+        decision: FinanceDecision.delete,
+        note: 'قابل حذف',
+        createdAt: '2026-03-21T00:00:00Z',
+      );
+      final rtFinance = FinanceExpenseItem.fromMap(finance.toMap());
+      expect(rtFinance.amountToman, 450000);
+      expect(rtFinance.decision, FinanceDecision.delete);
+
+      const quarterly = QuarterlyPlan(
+        quarterTitle: 'بهار ۱۴۰۵',
+        dateKey: '2026-03-21',
+        godRelation: DomainQuarterGoals(
+          goalM1: 'خواندن نماز شب',
+          calcM1: '۲۰ شب موفق',
+          finalConclusion: 'پیشرفت خوب',
+        ),
+        createdAt: '2026-03-21T00:00:00Z',
+      );
+      final rtQuarter = QuarterlyPlan.fromMap(quarterly.toMap());
+      expect(rtQuarter.godRelation.goalM1, 'خواندن نماز شب');
+      expect(rtQuarter.godRelation.finalConclusion, 'پیشرفت خوب');
+
+      const yearlyRow = YearlyPlanRow(
+        calendarType: YearlyCalendarType.hijri,
+        yearLabel: '۱۴۴۸',
+        title: 'تلاوت قرآن',
+        months: {1: MonthPlanCell(text: 'ختم رمضان', done: true)},
+        createdAt: '2026-03-21T00:00:00Z',
+      );
+      final rtYearlyRow = YearlyPlanRow.fromMap(yearlyRow.toMap());
+      expect(rtYearlyRow.calendarType, YearlyCalendarType.hijri);
+      expect(rtYearlyRow.months[1]?.done, isTrue);
+
+      const yearlyRev = YearlyReview(
+        yearLabel: '۱۴۰۵',
+        godVictories: 'ثبات نماز',
+        halalDefeats: 'احتیاط بیشتر',
+        updatedAt: '2026-03-21T00:00:00Z',
+      );
+      final rtRev = YearlyReview.fromMap(yearlyRev.toMap());
+      expect(rtRev.godVictories, 'ثبات نماز');
+      expect(rtRev.halalDefeats, 'احتیاط بیشتر');
+
+      const task = DailyPlanTask(
+        dateKey: '2026-03-21',
+        slot: DailyTimeSlot.afternoon,
+        title: 'مطالعه فقه',
+        predictedTime: '۱۶:۰۰',
+        actualTime: '۱۶:۱۵',
+        status: DailyTaskStatus.done,
+        createdAt: '2026-03-21T00:00:00Z',
+      );
+      final rtTask = DailyPlanTask.fromMap(task.toMap());
+      expect(rtTask.slot, DailyTimeSlot.afternoon);
+      expect(rtTask.status, DailyTaskStatus.done);
+
+      const refl = DailyPlanReflection(
+        dateKey: '2026-03-21',
+        doneAnalysis: 'تمرکز عالی',
+        daySummary: 'روز پربرکت',
+        updatedAt: '2026-03-21T22:00:00Z',
+      );
+      final rtRefl = DailyPlanReflection.fromMap(refl.toMap());
+      expect(rtRefl.daySummary, 'روز پربرکت');
     });
   });
 }

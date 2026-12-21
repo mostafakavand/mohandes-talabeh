@@ -12,6 +12,7 @@ class HabitFormResult {
   final String smallBite;
   final String specialBite;
   final String emergencyBite;
+  final String finalBite;
   final bool activateImmediately;
   final String? pastStartDateKey;
 
@@ -21,6 +22,7 @@ class HabitFormResult {
     required this.smallBite,
     required this.specialBite,
     required this.emergencyBite,
+    this.finalBite = '',
     required this.activateImmediately,
     this.pastStartDateKey,
   });
@@ -58,12 +60,15 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
   late final TextEditingController _smallCtrl;
   late final TextEditingController _specialCtrl;
   late final TextEditingController _emergencyCtrl;
+  late final TextEditingController _finalCtrl;
+  late final TextEditingController _customCatCtrl;
   late String _category;
   bool _activateNow = true;
   bool _startedInPast = false;
   late String _pastStartKey;
 
   static const _categories = AppConstants.tableACategories;
+  static const _customCategoryKey = 'سایر (دلخواه)';
 
   @override
   void initState() {
@@ -77,10 +82,17 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
     _emergencyCtrl = TextEditingController(
       text: e?.emergencyBite ?? p?.emergencyBite ?? '',
     );
-    final initCat = e?.category ?? p?.category;
-    _category = (initCat != null && _categories.contains(initCat))
-        ? initCat
-        : _categories.first;
+    _finalCtrl = TextEditingController(text: e?.finalBite ?? '');
+    final initCat = (e?.category ?? p?.category ?? '').trim();
+    if (initCat.isNotEmpty && !_categories.contains(initCat)) {
+      _category = _customCategoryKey;
+      _customCatCtrl = TextEditingController(text: initCat);
+    } else {
+      _category = (initCat.isNotEmpty && _categories.contains(initCat))
+          ? initCat
+          : _categories.first;
+      _customCatCtrl = TextEditingController();
+    }
     _pastStartKey = JalaliUtils.addDays(JalaliUtils.todayKey(), -1);
   }
 
@@ -90,6 +102,8 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
     _smallCtrl.dispose();
     _specialCtrl.dispose();
     _emergencyCtrl.dispose();
+    _finalCtrl.dispose();
+    _customCatCtrl.dispose();
     super.dispose();
   }
 
@@ -171,7 +185,7 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: _categories.map((cat) {
+                children: [..._categories, _customCategoryKey].map((cat) {
                   final selected = _category == cat;
                   return ChoiceChip(
                     label: Text(cat),
@@ -193,6 +207,22 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
                   );
                 }).toList(),
               ),
+              if (_category == _customCategoryKey) ...[
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _customCatCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'نام دسته‌بندی دلخواه (خانه یازدهم جدول الف)',
+                    hintText: 'مثلاً: مدیریت زمان، روابط اجتماعی، پژوهش',
+                  ),
+                  validator: (v) {
+                    if (_category != _customCategoryKey) return null;
+                    return (v == null || v.trim().isEmpty)
+                        ? 'نام دسته‌بندی دلخواه را بنویسید'
+                        : null;
+                  },
+                ),
+              ],
               const SizedBox(height: 14),
               _BiteInputField(
                 controller: _smallCtrl,
@@ -217,6 +247,16 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
                 color: AppColors.emergencyBite,
                 icon: Icons.bolt_rounded,
                 isOptionalNone: true,
+              ),
+              const SizedBox(height: 12),
+              _BiteInputField(
+                controller: _finalCtrl,
+                label: 'لقمه نهایی (اختیاری - مقصد ملکه‌سازی و تثبیت)',
+                hint: 'مثلاً: تلاوت روزانه ۱ حزب کامل / ۳۰ دقیقه پیاده‌روی',
+                color: AppColors.turquoise,
+                icon: Icons.flag_rounded,
+                isOptionalNone: true,
+                showNoneShortcut: false,
               ),
               if (!isEdit) ...[
                 const SizedBox(height: 12),
@@ -350,12 +390,16 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
                 onPressed: () {
                   if (!_formKey.currentState!.validate()) return;
                   final emRaw = _emergencyCtrl.text.trim();
+                  final resolvedCategory = _category == _customCategoryKey
+                      ? _customCatCtrl.text.trim()
+                      : _category;
                   Navigator.of(context).pop(HabitFormResult(
                     title: _titleCtrl.text.trim(),
-                    category: _category,
+                    category: resolvedCategory,
                     smallBite: _smallCtrl.text.trim(),
                     specialBite: _specialCtrl.text.trim(),
                     emergencyBite: emRaw.isEmpty ? 'ندارد' : emRaw,
+                    finalBite: _finalCtrl.text.trim(),
                     activateImmediately: _activateNow,
                     pastStartDateKey:
                         (_activateNow && _startedInPast) ? _pastStartKey : null,
@@ -382,6 +426,7 @@ class _BiteInputField extends StatelessWidget {
   final Color color;
   final IconData icon;
   final bool isOptionalNone;
+  final bool showNoneShortcut;
 
   const _BiteInputField({
     required this.controller,
@@ -390,6 +435,7 @@ class _BiteInputField extends StatelessWidget {
     required this.color,
     required this.icon,
     this.isOptionalNone = false,
+    this.showNoneShortcut = true,
   });
 
   @override
@@ -400,7 +446,7 @@ class _BiteInputField extends StatelessWidget {
         labelText: label,
         hintText: hint,
         prefixIcon: Icon(icon, color: color, size: 20),
-        suffixIcon: isOptionalNone
+        suffixIcon: (isOptionalNone && showNoneShortcut)
             ? TextButton(
                 onPressed: () => controller.text = 'ندارد',
                 child: Text(

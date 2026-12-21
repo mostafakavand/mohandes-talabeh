@@ -1,3 +1,4 @@
+import '../models/extended_models.dart';
 import '../models/models.dart';
 import '../utils/jalali_utils.dart';
 
@@ -338,5 +339,87 @@ class ChelleEngine {
       topSatanTacticCount: topTacticCount,
       totalNotesCount: totalNotes,
     );
+  }
+
+  /// محاسبه خودکار هشدارهای جدول تحلیل‌ها (ویژه/اضطراری زودهنگام و بیش از حد)
+  static ({
+    bool earlySpecial,
+    bool earlyEmergency,
+    bool excessiveSpecial,
+    bool excessiveEmergency,
+  }) computeCycleWarningFlags({
+    required ChelleCycle cycle,
+    required List<HabitLog> logs,
+    required String todayKey,
+  }) {
+    final cycleLogs = logs.where((l) => l.cycleId == cycle.id).toList();
+    var earlySpecial = false;
+    var earlyEmergency = false;
+    var specialCount = 0;
+    var emergencyCount = 0;
+
+    for (final l in cycleLogs) {
+      final day = JalaliUtils.daysBetween(cycle.startDate, l.dateKey) + 1;
+      if (l.biteType == BiteType.special) {
+        specialCount++;
+        if (day <= 10) earlySpecial = true;
+      } else if (l.biteType == BiteType.emergency) {
+        emergencyCount++;
+        if (day <= 15) earlyEmergency = true;
+      }
+    }
+
+    final elapsed =
+        (JalaliUtils.daysBetween(cycle.startDate, todayKey) + 1).clamp(1, 40);
+    final excessiveSpecial = specialCount >= ChelleCycle.maxSpecialBites ||
+        (elapsed <= 20 && specialCount >= 5) ||
+        (elapsed <= 10 && specialCount >= 3);
+    final excessiveEmergency =
+        emergencyCount >= ChelleCycle.maxEmergencyBites && elapsed <= 20;
+
+    return (
+      earlySpecial: earlySpecial,
+      earlyEmergency: earlyEmergency,
+      excessiveSpecial: excessiveSpecial,
+      excessiveEmergency: excessiveEmergency,
+    );
+  }
+
+  /// شنبه آغازین هفته شمسی برای یک تاریخ مشخص (برای جدول مشارطه و محاسبه)
+  static String weekStartSaturdayKey(String dateKey) {
+    final j = JalaliUtils.toJalali(dateKey);
+    final wd = JalaliUtils.persianWeekdayIndex(j); // 0 = شنبه .. 6 = جمعه
+    return JalaliUtils.addDays(dateKey, -wd);
+  }
+
+  /// بررسی تعداد لقمه ویژه و اضطراری مصرف‌شده در یک چله مشخص (۱ تا ۹) از مسیر ملکه‌سازی/تثبیت
+  static ({int small, int special, int emergency}) countMasteryBitesInSubChelle({
+    required int trackId,
+    required int chelleIndexZeroBased, // 0..8
+    required List<MasteryDayLog> logs,
+    int? excludeDayNumber,
+  }) {
+    final minDay = chelleIndexZeroBased * 40 + 1;
+    final maxDay = (chelleIndexZeroBased + 1) * 40;
+    var small = 0;
+    var special = 0;
+    var emergency = 0;
+
+    for (final l in logs) {
+      if (l.trackId != trackId) continue;
+      if (excludeDayNumber != null && l.dayNumber == excludeDayNumber) continue;
+      if (l.dayNumber < minDay || l.dayNumber > maxDay) continue;
+      switch (l.biteType) {
+        case BiteType.small:
+          small++;
+        case BiteType.special:
+          special++;
+        case BiteType.emergency:
+          emergency++;
+        case BiteType.missed:
+          break;
+      }
+    }
+    return (small: small, special: special, emergency: emergency);
   }
 }
