@@ -29,3 +29,4 @@
 
 -keep class com.dexterous.** { *; }
 -keep class com.crazecoder.openfile.** { *; }
+-keep class ir.chelle.app.ChelleWidgetProvider { *; }

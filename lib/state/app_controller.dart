@@ -11,6 +11,7 @@ import '../utils/jalali_utils.dart';
 import '../utils/list_ext.dart';
 import '../services/chelle_engine.dart';
 import '../services/notification_service.dart';
+import '../services/widget_sync_service.dart';
 
 class AppController extends ChangeNotifier {
   final DatabaseHelper _db = DatabaseHelper.instance;
@@ -43,13 +44,58 @@ class AppController extends ChangeNotifier {
     isLoading = true;
     notifyListeners();
 
+    _notifications.onForegroundNotificationAction = (actionId) {
+      if (actionId == 'quick_small_today') {
+        quickLogAllTodaySmall();
+      }
+    };
+
     await _notifications.init();
     await _reloadData();
     await refreshPermissions();
     await rescheduleNotifications();
+    await _syncHomeWidget();
 
     isLoading = false;
     notifyListeners();
+  }
+
+  /// بازخوانی داده‌ها از دیتابیس (مفید هنگام برگشت از پس‌زمینه پس از اکشن نوتیفیکیشن)
+  Future<void> reloadFromDisk() async {
+    await _reloadData();
+    await _checkNewlyCompletedCycles();
+    await rescheduleNotifications();
+    await _syncHomeWidget();
+    notifyListeners();
+  }
+
+  Future<void> _syncHomeWidget() async {
+    await WidgetSyncService.instance.updateTodayWidget(
+      todayKey: todayKey,
+      entries: entriesForDate(todayKey),
+    );
+  }
+
+  Future<void> _checkNewlyCompletedCycles() async {
+    var anyCompleted = false;
+    for (final c in cycles) {
+      if (c.status == CycleStatus.active &&
+          ChelleEngine.isCycleComplete40Days(c, logs)) {
+        final end40 = JalaliUtils.addDays(
+          c.startDate,
+          ChelleCycle.totalDays - 1,
+        );
+        await _db.updateCycle(c.copyWith(
+          status: CycleStatus.completed,
+          endDate: end40,
+        ));
+        await _db.setHabitNextChellePending(c.habitId, true);
+        anyCompleted = true;
+      }
+    }
+    if (anyCompleted) {
+      await _reloadData();
+    }
   }
 
   Future<void> _reloadData() async {
@@ -79,6 +125,81 @@ class AppController extends ChangeNotifier {
     await _notifications.scheduleInactivityMotivationReminder(
       hasActiveHabits: active.isNotEmpty,
     );
+    await _syncHomeWidget();
+  }
+
+  // -------------------- تم، امنیت پین و یادآور بکاپ --------------------
+
+  ThemeMode get themeMode {
+    switch (settings.themeMode) {
+      case 'dark':
+        return ThemeMode.dark;
+      case 'system':
+        return ThemeMode.system;
+      case 'light':
+      default:
+        return ThemeMode.light;
+    }
+  }
+
+  Future<void> updateThemeMode(String mode) async {
+    settings = settings.copyWith(themeMode: mode);
+    await _db.saveSettings(settings);
+    notifyListeners();
+  }
+
+  bool get isPinEnabled => settings.isLockEnabled;
+
+  bool verifyPin(String input) => settings.appPin == input;
+
+  Future<void> setAppPin(String? pin) async {
+    settings = (pin == null || pin.trim().isEmpty)
+        ? settings.copyWith(clearAppPin: true)
+        : settings.copyWith(appPin: pin.trim());
+    await _db.saveSettings(settings);
+    notifyListeners();
+  }
+
+  bool get shouldShowBackupReminder {
+    if (habits.isEmpty) return false;
+    final hasMeaningfulHistory = logs.length >= 10 ||
+        cycles.any((c) => c.status == CycleStatus.completed);
+    if (!hasMeaningfulHistory) return false;
+
+    if (settings.lastBackupReminderDismissedAt != null) {
+      try {
+        final dismissedAge = JalaliUtils.daysBetween(
+          settings.lastBackupReminderDismissedAt!,
+          todayKey,
+        );
+        if (dismissedAge < 14) return false;
+      } catch (_) {}
+    }
+
+    if (settings.lastBackupAt == null || settings.lastBackupAt!.length < 10) {
+      return true;
+    }
+    try {
+      final lastBackupDate = settings.lastBackupAt!.substring(0, 10);
+      return JalaliUtils.daysBetween(lastBackupDate, todayKey) >= 30;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> dismissBackupReminder() async {
+    settings = settings.copyWith(lastBackupReminderDismissedAt: todayKey);
+    await _db.saveSettings(settings);
+    notifyListeners();
+  }
+
+  Future<int> quickLogAllTodaySmall() async {
+    final count = await _db.markAllUnloggedDateAsSmall(todayKey);
+    await _reloadData();
+    await _checkNewlyCompletedCycles();
+    await rescheduleNotifications();
+    notifyListeners();
+    return count;
   }
 
   // -------------------- یادآوری‌های دلخواه --------------------
@@ -461,6 +582,7 @@ class AppController extends ChangeNotifier {
           dateKey: entry.key,
           biteType: entry.value,
           updatedAt: nowIso,
+          note: existingByDate[entry.key]?.note,
         ));
       }
     } else if (fillEmptyPastDaysWithSmall) {
@@ -523,6 +645,8 @@ class AppController extends ChangeNotifier {
       return (ok: false, error: 'چله معتبر یافت نشد.', completedCycle: null);
     }
 
+    final existingNote = getLogForCycleOnDate(cycle.id!, dateKey)?.note;
+
     if (biteType == BiteType.missed) {
       await _db.upsertLog(HabitLog(
         habitId: cycle.habitId,
@@ -530,6 +654,7 @@ class AppController extends ChangeNotifier {
         dateKey: dateKey,
         biteType: BiteType.missed,
         updatedAt: DateTime.now().toIso8601String(),
+        note: existingNote,
       ));
 
       if (cycle.status == CycleStatus.active) {
@@ -558,6 +683,7 @@ class AppController extends ChangeNotifier {
       dateKey: dateKey,
       biteType: biteType,
       updatedAt: DateTime.now().toIso8601String(),
+      note: existingNote,
     ));
 
     await _reloadData();
@@ -591,6 +717,44 @@ class AppController extends ChangeNotifier {
     if (cycle.id == null) return;
     await _db.deleteLog(cycle.id!, dateKey);
     await _reloadData();
+    await rescheduleNotifications();
+    notifyListeners();
+  }
+
+  /// ذخیره یا ویرایش یادداشت کوتاه روزانه برای یک عادت در تاریخ مشخص
+  Future<void> saveLogNote({
+    required ChelleCycle cycle,
+    required String dateKey,
+    required String note,
+  }) async {
+    if (cycle.id == null) return;
+    final cleaned = note.trim();
+    final existing = getLogForCycleOnDate(cycle.id!, dateKey);
+    final nowIso = DateTime.now().toIso8601String();
+
+    if (existing != null) {
+      await _db.upsertLog(
+        existing.copyWith(
+          note: cleaned,
+          clearNote: cleaned.isEmpty,
+          updatedAt: nowIso,
+        ),
+      );
+    } else if (cleaned.isNotEmpty) {
+      await _db.upsertLog(HabitLog(
+        habitId: cycle.habitId,
+        cycleId: cycle.id!,
+        dateKey: dateKey,
+        biteType: BiteType.small,
+        updatedAt: nowIso,
+        note: cleaned,
+      ));
+    } else {
+      return;
+    }
+
+    await _reloadData();
+    await _checkNewlyCompletedCycles();
     await rescheduleNotifications();
     notifyListeners();
   }

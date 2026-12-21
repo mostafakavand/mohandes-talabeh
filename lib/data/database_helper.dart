@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import '../models/models.dart';
+import '../utils/jalali_utils.dart';
 
 class DatabaseHelper {
   DatabaseHelper._();
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const _dbName = 'chelle_habits.db';
-  static const _dbVersion = 4;
+  static const _dbVersion = 5;
 
   Database? _db;
 
@@ -69,6 +70,7 @@ class DatabaseHelper {
             date_key TEXT NOT NULL,
             bite_type TEXT NOT NULL,
             updated_at TEXT NOT NULL,
+            note TEXT,
             UNIQUE (cycle_id, date_key),
             FOREIGN KEY (habit_id) REFERENCES habits (id) ON DELETE CASCADE,
             FOREIGN KEY (cycle_id) REFERENCES chelle_cycles (id) ON DELETE CASCADE
@@ -141,6 +143,11 @@ class DatabaseHelper {
               'created_at': DateTime.now().toIso8601String(),
             });
           }
+        }
+        if (oldVersion < 5) {
+          try {
+            await db.execute('ALTER TABLE habit_logs ADD COLUMN note TEXT');
+          } catch (_) {}
         }
       },
     );
@@ -315,6 +322,33 @@ class DatabaseHelper {
     );
   }
 
+  /// ثبت سریع «لقمه کوچک» برای همه عادت‌های فعالِ ثبت‌نشده در تاریخ مشخص (مورد استفاده در اکشن نوتیفیکیشن)
+  Future<int> markAllUnloggedDateAsSmall([String? targetDateKey]) async {
+    final dKey = targetDateKey ?? JalaliUtils.todayKey();
+    final cycles = await getCycles();
+    final logs = await getLogs();
+    final loggedCycleIds = logs
+        .where((l) => l.dateKey == dKey)
+        .map((l) => l.cycleId)
+        .toSet();
+    final nowIso = DateTime.now().toIso8601String();
+    var count = 0;
+    for (final c in cycles) {
+      if (c.status != CycleStatus.active || c.id == null) continue;
+      if (c.startDate.compareTo(dKey) > 0) continue;
+      if (loggedCycleIds.contains(c.id)) continue;
+      await upsertLog(HabitLog(
+        habitId: c.habitId,
+        cycleId: c.id!,
+        dateKey: dKey,
+        biteType: BiteType.small,
+        updatedAt: nowIso,
+      ));
+      count++;
+    }
+    return count;
+  }
+
   // -------------------- Settings --------------------
 
   Future<AppSettings> getSettings() async {
@@ -476,7 +510,7 @@ class DatabaseHelper {
 
     final payload = {
       'app': 'mohandes_talabeh',
-      'backup_version': 3,
+      'backup_version': 4,
       'exported_at': DateTime.now().toIso8601String(),
       'settings': settings.toJson(),
       'habits': habits,
@@ -572,6 +606,7 @@ class DatabaseHelper {
           'date_key': l['date_key'],
           'bite_type': l['bite_type'],
           'updated_at': l['updated_at'],
+          'note': l['note'],
         });
       }
 

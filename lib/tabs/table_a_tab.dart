@@ -31,6 +31,7 @@ class _TableATabState extends State<TableATab> {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     final controller = widget.controller;
     final filtered = controller.habits.where((h) {
       if (_selectedCategory == 'همه') return true;
@@ -47,26 +48,26 @@ class _TableATabState extends State<TableATab> {
               key: widget.headerKey,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: pal.surface,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: pal.border),
               ),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.goldSoft,
+                      color: pal.goldSoft,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.menu_book_rounded,
-                      color: AppColors.gold,
+                      color: pal.gold,
                       size: 24,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -75,14 +76,15 @@ class _TableATabState extends State<TableATab> {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
+                            color: pal.textPrimary,
                           ),
                         ),
-                        SizedBox(height: 3),
+                        const SizedBox(height: 3),
                         Text(
                           'عادت‌ها و لقمه‌هایشان را اینجا تعریف کنید و چله به چله از میان آن‌ها انتخاب کنید.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: pal.textSecondary,
                           ),
                         ),
                       ],
@@ -108,12 +110,12 @@ class _TableATabState extends State<TableATab> {
                       onSelected: (_) =>
                           setState(() => _selectedCategory = cat),
                       selectedColor: AppColors.turquoise,
-                      backgroundColor: AppColors.surface,
+                      backgroundColor: pal.surface,
                       labelStyle: TextStyle(
                         fontFamily: 'Vazirmatn',
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: selected ? Colors.white : AppColors.textSecondary,
+                        color: selected ? Colors.white : pal.textSecondary,
                       ),
                     ),
                   );
@@ -127,9 +129,9 @@ class _TableATabState extends State<TableATab> {
               Container(
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: pal.surface,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: pal.border),
                 ),
                 child: Column(
                   children: [
@@ -215,12 +217,12 @@ class _TableATabState extends State<TableATab> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: pal.surface,
                     borderRadius: BorderRadius.circular(22),
                     border: Border.all(
                       color: activeCycle != null
-                          ? AppColors.turquoise.withValues(alpha: 0.45)
-                          : AppColors.border,
+                          ? pal.turquoise.withValues(alpha: 0.45)
+                          : pal.border,
                     ),
                   ),
                   child: Column(
@@ -234,15 +236,15 @@ class _TableATabState extends State<TableATab> {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.turquoiseSoft,
+                              color: pal.turquoiseSoft,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
                               habit.category,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.turquoise,
+                                color: pal.turquoise,
                               ),
                             ),
                           ),
@@ -254,7 +256,7 @@ class _TableATabState extends State<TableATab> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.smallBiteSoft,
+                                color: pal.smallBiteSoft,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -300,9 +302,9 @@ class _TableATabState extends State<TableATab> {
                             toPersianDigits(
                               '$completedCount چله موفق • $brokenCount شکست',
                             ),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: AppColors.textSecondary,
+                              color: pal.textSecondary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -413,11 +415,11 @@ class _TableATabState extends State<TableATab> {
                             },
                             style: FilledButton.styleFrom(
                               backgroundColor: isPendingNext
-                                  ? AppColors.goldSoft
-                                  : AppColors.turquoiseSoft,
+                                  ? pal.goldSoft
+                                  : pal.turquoiseSoft,
                               foregroundColor: isPendingNext
-                                  ? AppColors.gold
-                                  : AppColors.turquoise,
+                                  ? pal.gold
+                                  : pal.turquoise,
                             ),
                             icon: const Icon(Icons.play_arrow_rounded),
                             label: Text(
@@ -493,7 +495,7 @@ class _BiteSummaryLine extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+            style: TextStyle(fontSize: 12.5, color: context.pal.textPrimary),
           ),
         ),
       ],

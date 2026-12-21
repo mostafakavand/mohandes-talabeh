@@ -83,14 +83,15 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final isEdit = widget.existing != null;
 
     return Container(
       padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: pal.background,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
         child: Form(
@@ -144,18 +145,18 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
                     label: Text(cat),
                     selected: selected,
                     onSelected: (_) => setState(() => _category = cat),
-                    selectedColor: AppColors.turquoiseSoft,
-                    backgroundColor: AppColors.surface,
+                    selectedColor: pal.turquoiseSoft,
+                    backgroundColor: pal.surface,
                     side: BorderSide(
-                      color: selected ? AppColors.turquoise : AppColors.border,
+                      color: selected ? pal.turquoise : pal.border,
                     ),
                     labelStyle: TextStyle(
                       fontFamily: 'Vazirmatn',
                       fontSize: 12,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                       color: selected
-                          ? AppColors.turquoise
-                          : AppColors.textSecondary,
+                          ? pal.turquoise
+                          : pal.textSecondary,
                     ),
                   );
                 }).toList(),
@@ -188,9 +189,9 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
                 const SizedBox(height: 12),
                 Container(
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: pal.surface,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: pal.border),
                   ),
                   child: Column(
                     children: [
@@ -228,7 +229,7 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
                                       onSelected: (_) => setState(
                                         () => _startedInPast = false,
                                       ),
-                                      selectedColor: AppColors.turquoiseSoft,
+                                      selectedColor: pal.turquoiseSoft,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -241,7 +242,7 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
                                       onSelected: (_) => setState(
                                         () => _startedInPast = true,
                                       ),
-                                      selectedColor: AppColors.goldSoft,
+                                      selectedColor: pal.goldSoft,
                                     ),
                                   ),
                                 ],
@@ -266,13 +267,13 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
                                       horizontal: 12,
                                       vertical: 11,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.goldSoft.withValues(
-                                        alpha: 0.55,
+                                      decoration: BoxDecoration(
+                                        color: pal.goldSoft.withValues(
+                                          alpha: 0.65,
+                                        ),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: pal.gold),
                                       ),
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: AppColors.gold),
-                                    ),
                                     child: Row(
                                       children: [
                                         const Icon(

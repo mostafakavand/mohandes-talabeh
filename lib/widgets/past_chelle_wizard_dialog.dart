@@ -142,14 +142,15 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     final activeDayNum = _activeDayKeys.length;
 
     return Dialog(
-      backgroundColor: AppColors.background,
+      backgroundColor: pal.background,
       insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(26),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: pal.border),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460, maxHeight: 650),
@@ -259,6 +260,7 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
   }
 
   Widget _buildStep1(BuildContext context) {
+    final pal = context.pal;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -266,24 +268,31 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: pal.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: pal.border),
           ),
           child: Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'تعداد شکست‌های قبلی این عادت',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        color: pal.textPrimary,
+                      ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
                       'اگر قبل از شروع این مسیر شکست داشته‌اید وارد کنید',
-                      style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: pal.textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -325,9 +334,9 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
             margin: const EdgeInsets.only(bottom: 14),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: pal.surface,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.gold.withValues(alpha: 0.6)),
+              border: Border.all(color: pal.gold.withValues(alpha: 0.6)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,9 +375,9 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: pal.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.turquoise.withValues(alpha: 0.55)),
+            border: Border.all(color: pal.turquoise.withValues(alpha: 0.55)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -469,10 +478,10 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: pal.surface,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: isToday ? AppColors.turquoise : AppColors.border,
+                    color: isToday ? pal.turquoise : pal.border,
                   ),
                 ),
                 child: Column(

@@ -1,15 +1,30 @@
 import 'dart:io';
 import 'dart:ui';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import '../data/database_helper.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../utils/jalali_utils.dart';
 import 'chelle_engine.dart';
+
+/// هندلر دکمه‌های اعلان در پس‌زمینه (وقتی برنامه بسته است)
+@pragma('vm:entry-point')
+Future<void> notificationTapBackground(NotificationResponse response) async {
+  try {
+    WidgetsFlutterBinding.ensureInitialized();
+    DartPluginRegistrant.ensureInitialized();
+    if (response.actionId == 'quick_small_today') {
+      await DatabaseHelper.instance.markAllUnloggedDateAsSmall();
+    }
+  } catch (e) {
+    debugPrint('notificationTapBackground error: $e');
+  }
+}
 
 class NotificationPermissionStatus {
   final bool notificationGranted;
@@ -46,6 +61,24 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
+  /// فراخوانی‌شونده در حالت پیش‌زمینه هنگام لمس دکمه‌های اکشن نوتیفیکیشن
+  void Function(String? actionId)? onForegroundNotificationAction;
+
+  static const List<AndroidNotificationAction> _dailyQuickActions = [
+    AndroidNotificationAction(
+      'quick_small_today',
+      'تیک لقمه کوچک همه',
+      showsUserInterface: false,
+      cancelNotification: true,
+    ),
+    AndroidNotificationAction(
+      'open_app',
+      'ثبت دقیق',
+      showsUserInterface: true,
+      cancelNotification: true,
+    ),
+  ];
+
   Future<void> init() async {
     if (_initialized) return;
 
@@ -63,7 +96,19 @@ class NotificationService {
     const androidSettings = AndroidInitializationSettings('ic_stat_chelle');
     const initSettings = InitializationSettings(android: androidSettings);
 
-    await _plugin.initialize(initSettings);
+    await _plugin.initialize(
+      initSettings,
+      onDidReceiveNotificationResponse: (response) async {
+        if (response.actionId == 'quick_small_today') {
+          if (onForegroundNotificationAction != null) {
+            onForegroundNotificationAction!(response.actionId);
+          } else {
+            await DatabaseHelper.instance.markAllUnloggedDateAsSmall();
+          }
+        }
+      },
+      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
+    );
 
     final androidImpl = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
@@ -197,6 +242,7 @@ class NotificationService {
           enableVibration: true,
           playSound: true,
           styleInformation: BigTextStyleInformation(reminder.body),
+          actions: _dailyQuickActions,
         ),
       );
 
@@ -429,6 +475,7 @@ class NotificationService {
       priority: Priority.high,
       playSound: true,
       enableVibration: true,
+      actions: _dailyQuickActions,
     );
 
     try {

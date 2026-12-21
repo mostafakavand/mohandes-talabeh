@@ -185,5 +185,75 @@ void main() {
       expect(UpdateService.isNewerVersion('v1.1.0', '1.1.0'), isFalse);
       expect(UpdateService.isNewerVersion('1.0.9', '1.1.0'), isFalse);
     });
+
+    test('computes smart insights for streak, weekday, quarter, and satan tactics', () {
+      final logs = [
+        for (var i = 0; i < 12; i++)
+          HabitLog(
+            id: i + 1,
+            habitId: 1,
+            cycleId: 10,
+            dateKey: JalaliUtils.addDays('2026-03-21', i),
+            biteType: i == 11 ? BiteType.special : BiteType.small,
+            note: i == 11 ? 'روز پرکار' : null,
+            updatedAt: '',
+          ),
+      ];
+      final tactics = [
+        const SatanTacticEntry(
+          id: 1,
+          habitId: 1,
+          tacticName: 'تسویف',
+          solutionText: 'شروع فوری',
+          dateKey: '2026-03-25',
+          createdAt: '',
+        ),
+        const SatanTacticEntry(
+          id: 2,
+          habitId: 1,
+          tacticName: 'تسویف',
+          solutionText: 'یادآوری هدف',
+          dateKey: '2026-03-28',
+          createdAt: '',
+        ),
+      ];
+
+      final insights = ChelleEngine.computeSmartInsights(
+        cycles: const [cycleA],
+        logs: logs,
+        satanTactics: tactics,
+      );
+
+      expect(insights.longestStreakDays, 12);
+      expect(insights.weakestQuarterLabel, 'دهه دوم چله (روز ۱۱ تا ۲۰)');
+      expect(insights.topSatanTactic, 'تسویف');
+      expect(insights.topSatanTacticCount, 2);
+      expect(insights.totalNotesCount, 1);
+    });
+
+    test('preserves note and v1.6 settings fields in serialization', () {
+      const log = HabitLog(
+        id: 5,
+        habitId: 1,
+        cycleId: 10,
+        dateKey: '2026-03-25',
+        biteType: BiteType.special,
+        updatedAt: '2026-03-25T21:00:00Z',
+        note: 'سفر کاری',
+      );
+      final roundTripLog = HabitLog.fromMap(log.toMap());
+      expect(roundTripLog.note, 'سفر کاری');
+
+      const settings = AppSettings(
+        themeMode: 'dark',
+        appPin: '1405',
+        lastBackupReminderDismissedAt: '2026-03-25',
+      );
+      final roundTripSettings = AppSettings.fromJson(settings.toJson());
+      expect(roundTripSettings.themeMode, 'dark');
+      expect(roundTripSettings.appPin, '1405');
+      expect(roundTripSettings.isLockEnabled, isTrue);
+      expect(roundTripSettings.lastBackupReminderDismissedAt, '2026-03-25');
+    });
   });
 }

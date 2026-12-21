@@ -36,9 +36,10 @@ class _MotivationChecklistScreenState extends State<MotivationChecklistScreen> {
         final sortedDates = logsByDate.keys.toList()
           ..sort((a, b) => b.compareTo(a));
 
+        final pal = context.pal;
         return Scaffold(
           appBar: AppBar(
-            backgroundColor: AppColors.background,
+            backgroundColor: pal.background,
             surfaceTintColor: Colors.transparent,
             title: const Text(
               'چک لیست انگیزه',
@@ -124,9 +125,9 @@ class _MotivationChecklistScreenState extends State<MotivationChecklistScreen> {
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: pal.surface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: pal.border),
                 ),
                 child: Row(
                   children: [
@@ -168,14 +169,10 @@ class _MotivationChecklistScreenState extends State<MotivationChecklistScreen> {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: checked
-                              ? AppColors.goldSoft
-                              : AppColors.surface,
+                          color: checked ? pal.goldSoft : pal.surface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: checked
-                                ? AppColors.gold
-                                : AppColors.border,
+                            color: checked ? pal.gold : pal.border,
                             width: checked ? 1.4 : 1,
                           ),
                         ),
@@ -188,7 +185,7 @@ class _MotivationChecklistScreenState extends State<MotivationChecklistScreen> {
                               decoration: BoxDecoration(
                                 color: checked
                                     ? AppColors.gold
-                                    : AppColors.surfaceWarm,
+                                    : pal.surfaceWarm,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: checked
@@ -199,10 +196,10 @@ class _MotivationChecklistScreenState extends State<MotivationChecklistScreen> {
                                     )
                                   : Text(
                                       toPersianDigits(i + 1),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.textSecondary,
+                                        color: pal.textSecondary,
                                       ),
                                     ),
                             ),
@@ -215,7 +212,7 @@ class _MotivationChecklistScreenState extends State<MotivationChecklistScreen> {
                                   fontWeight: checked
                                       ? FontWeight.w700
                                       : FontWeight.w500,
-                                  color: AppColors.textPrimary,
+                                  color: pal.textPrimary,
                                 ),
                               ),
                             ),
@@ -229,14 +226,14 @@ class _MotivationChecklistScreenState extends State<MotivationChecklistScreen> {
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: pal.surface,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: pal.border),
                   ),
-                  child: const Text(
+                  child: Text(
                     'هنوز سابقه‌ای در چک لیست انگیزه ثبت نشده است.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: pal.textSecondary),
                   ),
                 )
               else
@@ -246,9 +243,9 @@ class _MotivationChecklistScreenState extends State<MotivationChecklistScreen> {
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: pal.surface,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: pal.border),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -301,7 +298,7 @@ class _MotivationChecklistScreenState extends State<MotivationChecklistScreen> {
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.surfaceWarm.withValues(alpha: 0.7),
+                                color: pal.surfaceWarm.withValues(alpha: 0.7),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -354,7 +351,7 @@ class _SegmentedPill extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: selected ? Colors.white : AppColors.textSecondary,
+            color: selected ? Colors.white : context.pal.textSecondary,
           ),
         ),
       ),

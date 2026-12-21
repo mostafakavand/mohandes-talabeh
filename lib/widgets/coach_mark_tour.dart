@@ -6,15 +6,12 @@ import '../theme/app_theme.dart';
 class TourTargetKeys {
   final GlobalKey settingsGear = GlobalKey();
   final GlobalKey tabToday = GlobalKey();
-  final GlobalKey tabCalendar = GlobalKey();
   final GlobalKey tabTableA = GlobalKey();
   final GlobalKey tabStats = GlobalKey();
 
   final GlobalKey todaySummary = GlobalKey();
+  final GlobalKey calendarButton = GlobalKey();
   final GlobalKey todayHabitsArea = GlobalKey();
-
-  final GlobalKey calendarGrid = GlobalKey();
-  final GlobalKey calendarDayPanel = GlobalKey();
 
   final GlobalKey tableAHeader = GlobalKey();
   final GlobalKey tableAFab = GlobalKey();
@@ -50,93 +47,70 @@ List<CoachTourStep> buildManhajTourSteps(TourTargetKeys keys) {
       targetKey: keys.todaySummary,
       title: 'خوش آمدید به مهندس طلبه | داشبورد امروز',
       description:
-          'اینجا وضعیت عادت‌های امروز و پیشرفت شما را می‌بینید. با نوار ۷ روزه داخل این کارت می‌توانید بین روزهای اخیر سریع جابجا شوید.',
+          'اینجا وضعیت عادت‌های امروز و پیشرفت شما را می‌بینید. با نوار ۷ روزه پایین این کارت می‌توانید سریع بین روزهای اخیر جابجا شوید.',
+    ),
+    CoachTourStep(
+      tabIndex: 0,
+      targetKey: keys.calendarButton,
+      title: 'تقویم کامل شمسی یکپارچه',
+      description:
+          'با زدن دکمه «تقویم»، تقویم کامل ماهانه شمسی همین‌جا باز می‌شود تا وضعیت روزهای گذشته را ببینید یا تاریخ‌های قبل را ویرایش کنید.',
+      isCircular: true,
     ),
     CoachTourStep(
       tabIndex: 0,
       targetKey: keys.todayHabitsArea,
-      title: 'ثبت لقمه‌های عادت در چله',
+      title: 'ثبت لقمه، یادداشت روزانه و نقشه ۴۰ روزه',
       description:
-          'عادت‌های فعال شما در چله اینجا قرار می‌گیرند. اصل بر انجام «لقمه کوچک» است و در کل هر چله (۴۰ روز) برای هر عادت فقط ۷ «لقمه ویژه» و ۱ «لقمه اضطراری» سهمیه دارید. در روزهای تحلیل (پیش‌فرض ۱۰، ۲۰، ۳۰ و ۴۰ چله) اعلان بررسی نقاط ضعف و قوت هم نمایش داده می‌شود.',
+          'اصل بر «لقمه کوچک» است و در کل هر چله (۴۰ روز) فقط ۷ «لقمه ویژه» و ۱ «لقمه اضطراری» دارید. بالای هر کارت می‌توانید یادداشت روزانه بنویسید، نقشه ۴۰ روزه را ببینید یا تاریخ شروع چله را جابجا کنید.',
     ),
     CoachTourStep(
       tabIndex: 0,
       targetKey: keys.tabTableA,
       title: 'تب جداول (جدول الف، انگیزه و تاکتیک‌ها)',
       description:
-          'روی تب «جداول» که با دایره روشن شده کلیک کنید تا جداول سلوکی داخل آن را ببینیم.',
-      isCircular: true,
-      requireTabTap: true,
-      targetTabToOpen: 2,
-    ),
-    CoachTourStep(
-      tabIndex: 2,
-      targetKey: keys.tableAHeader,
-      title: 'آشنایی با بخش جداول',
-      description:
-          'در این بخش سه ابزار مهم دارید: «جدول الف» (تعریف عادت‌های جدید یا عادت‌هایی که قبلاً شروع کرده‌اید با لقمه‌ها و شکست‌های قبلی)، «چک لیست انگیزه» (۱۶ کار انگیزشی با ثبت روزانه و لاگ) و «تاکتیک‌های شیطان» (ثبت حربه و راهکار شخصی).',
-    ),
-    CoachTourStep(
-      tabIndex: 2,
-      targetKey: keys.tableAFab,
-      title: 'ورود به جدول الف و افزودن عادت',
-      description:
-          'با لمس کارت جدول الف وارد مخزن عادت‌ها می‌شوید. هنگام افزودن عادت می‌توانید انتخاب کنید چله از امروز شروع شود یا از تاریخی در گذشته (تا چله‌های قبلی و روزهای سپری‌شده را کامل ثبت کنید).',
-    ),
-    CoachTourStep(
-      tabIndex: 2,
-      targetKey: keys.tabCalendar,
-      title: 'تب تقویم شمسی',
-      description:
-          'حالا روی تب «تقویم» که با دایره مشخص شده کلیک کنید تا امکانات تقویم را ببینید.',
+          'روی تب «جداول» در نوار پایین کلیک کنید تا ابزارهای برنامه‌ریزی و خودسازی را ببینیم.',
       isCircular: true,
       requireTabTap: true,
       targetTabToOpen: 1,
     ),
     CoachTourStep(
       tabIndex: 1,
-      targetKey: keys.calendarGrid,
-      title: 'تقویم ماهانه شمسی',
+      targetKey: keys.tableAHeader,
+      title: 'آشنایی با بخش جداول',
       description:
-          'نقاط رنگی زیر هر روز وضعیت لقمه‌های ثبت‌شده شما را نشان می‌دهند. با لمس هر روز می‌توانید تاریخچه آن روز را ببینید.',
+          'در این بخش سه ابزار مهم دارید: «جدول الف» (تعریف عادت‌های جدید یا از پیش شروع‌شده)، «چک لیست انگیزه» (۱۶ کار انگیزشی با ثبت روزانه) و «تاکتیک‌های شیطان» (شناسایی حربه وسوسه و ثبت راهکار).',
     ),
     CoachTourStep(
       tabIndex: 1,
-      targetKey: keys.calendarDayPanel,
-      title: 'ویرایش روزهای گذشته',
+      targetKey: keys.tableAFab,
+      title: 'ورود به جدول الف و افزودن عادت',
       description:
-          'در این قسمت می‌توانید وضعیت انجام عادت در روزهای قبل را تغییر دهید. اگر بعد از ساعت ۱۲ شب یادتان رفته بود ثبت کنید هم برنامه قبل از ریست از شما سؤال می‌پرسد.',
+          'با لمس کارت جدول الف وارد مخزن عادت‌ها می‌شوید و می‌توانید عادت‌های چله خود را تعریف یا فعال کنید.',
     ),
     CoachTourStep(
       tabIndex: 1,
       targetKey: keys.tabStats,
-      title: 'تب آمار و نمودارها',
+      title: 'تب آمار و تحلیل هوشمند',
       description:
-          'روی تب «آمار» کلیک کنید تا گزارش پیشرفت و تعداد شکست‌ها را ببینید.',
+          'روی تب «آمار» کلیک کنید تا نمودارها، رکورد استمرار، ماتریس ۴۰ روزه و کارنامه افتخار چله‌ها را ببینید.',
       isCircular: true,
       requireTabTap: true,
-      targetTabToOpen: 3,
+      targetTabToOpen: 2,
     ),
     CoachTourStep(
-      tabIndex: 3,
+      tabIndex: 2,
       targetKey: keys.statsOverview,
-      title: 'خلاصه چله‌ها و شکست‌ها',
+      title: 'خلاصه چله‌ها، شکست‌ها و تحلیل هوشمند',
       description:
-          'تعداد چله‌های موفق، روزهای ثبت‌شده و کل شکست‌ها (شروع مجدد از روز ۱ برای عادت‌های انجام‌نشده) اینجا نمایش داده می‌شود.',
+          'چله‌های موفق، شکست‌ها، حساس‌ترین روز هفته، دهه چالش‌برانگیز چله و ماتریس ۴۰ روزه هر عادت در این صفحه محاسبه می‌شود.',
     ),
     CoachTourStep(
-      tabIndex: 3,
-      targetKey: keys.statsCharts,
-      title: 'نمودارها و کارنامه هر عادت',
-      description:
-          'نمودار توزیع لقمه‌ها، روند ۱۴ روز اخیر و تعداد شکست‌های هر عادت به تفکیک اینجا قرار دارد.',
-    ),
-    CoachTourStep(
-      tabIndex: 3,
+      tabIndex: 2,
       targetKey: keys.settingsGear,
-      title: 'تنظیمات، بازه تحلیل، بکاپ و بروزرسانی',
+      title: 'تنظیمات، تم شب، قفل ۴ رقمی و یادآورها',
       description:
-          'از چرخ‌دنده گوشه بالا می‌توانید ساعت یادآور شبانه (پیش‌فرض ۲۲:۰۰)، فاصله بین تحلیل‌های دوره‌ای چله (پیش‌فرض ۱۰ روز = ۴ بار در چله)، مجوزها، بکاپ JSON، راهنما و بررسی بروزرسانی گیت‌هاب را باز کنید.',
+          'از گوشه بالا می‌توانید تم شب/روشن، رمز ۴ رقمی برنامه، یادآورهای چندگانه با متن دلخواه، بازه تحلیل، بکاپ JSON و بررسی بروزرسانی گیت‌هاب را مدیریت کنید.',
       isCircular: true,
     ),
   ];
@@ -374,112 +348,117 @@ class _InteractiveCoachTourOverlayState
                   ),
                 );
               },
-              child: Container(
-                key: ValueKey(_stepIndex),
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.gold, width: 1.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.28),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.turquoiseSoft,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            toPersianDigits(
-                              'مرحله ${_stepIndex + 1} از ${widget.steps.length}',
-                            ),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.turquoise,
-                            ),
-                          ),
-                        ),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: () {
-                            widget.onSwitchTab(0);
-                            widget.onFinish();
-                          },
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text(
-                            'رد کردن راهنما',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      _step.title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.lapis,
-                          ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _step.description,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        height: 1.6,
-                        color: AppColors.textPrimary,
+              child: Builder(builder: (context) {
+                final pal = context.pal;
+                return Container(
+                  key: ValueKey(_stepIndex),
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: pal.background,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: pal.gold, width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.28),
+                        blurRadius: 24,
+                        offset: const Offset(0, 10),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        if (_stepIndex > 0) ...[
-                          OutlinedButton(
-                            onPressed: _prevStep,
-                            child: const Text('قبلی'),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: _handleTapOnSpotlight,
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: pal.turquoiseSoft,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             child: Text(
-                              _step.requireTabTap
-                                  ? 'باز کردن و ادامه'
-                                  : (_stepIndex == widget.steps.length - 1
-                                      ? 'پایان راهنما و شروع'
-                                      : 'بعدی'),
+                              toPersianDigits(
+                                'مرحله ${_stepIndex + 1} از ${widget.steps.length}',
+                              ),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: pal.turquoise,
+                              ),
                             ),
                           ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: () {
+                              widget.onSwitchTab(0);
+                              widget.onFinish();
+                            },
+                            style: TextButton.styleFrom(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              'رد کردن راهنما',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: pal.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        _step.title,
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: pal.lapis,
+                                ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _step.description,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.6,
+                          color: pal.textPrimary,
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          if (_stepIndex > 0) ...[
+                            OutlinedButton(
+                              onPressed: _prevStep,
+                              child: const Text('قبلی'),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: _handleTapOnSpotlight,
+                              child: Text(
+                                _step.requireTabTap
+                                    ? 'باز کردن و ادامه'
+                                    : (_stepIndex == widget.steps.length - 1
+                                        ? 'پایان راهنما و شروع'
+                                        : 'بعدی'),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }),
             ),
           ),
         ],

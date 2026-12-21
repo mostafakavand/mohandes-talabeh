@@ -13,9 +13,10 @@ class TableAScreen extends StatelessWidget {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
+        final pal = context.pal;
         return Scaffold(
           appBar: AppBar(
-            backgroundColor: AppColors.background,
+            backgroundColor: pal.background,
             surfaceTintColor: Colors.transparent,
             title: const Text(
               'جدول الف',

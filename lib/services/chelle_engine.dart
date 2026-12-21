@@ -216,4 +216,121 @@ class ChelleEngine {
 
     return list;
   }
+
+  /// تحلیل هوشمند الگوهای استمرار، بازه‌های چالش‌برانگیز و تاکتیک‌های پرتکرار شیطان
+  static SmartHabitInsights computeSmartInsights({
+    required List<ChelleCycle> cycles,
+    required List<HabitLog> logs,
+    required List<SatanTacticEntry> satanTactics,
+  }) {
+    final cycleById = {for (final c in cycles) if (c.id != null) c.id!: c};
+
+    // ۱. محاسبه بیشترین استمرار پیوسته (Longest Streak)
+    final logsByCycle = <int, Set<String>>{};
+    var totalNotes = 0;
+    for (final l in logs) {
+      if ((l.note ?? '').trim().isNotEmpty) {
+        totalNotes++;
+      }
+      if (l.biteType.isCompleted) {
+        logsByCycle.putIfAbsent(l.cycleId, () => <String>{}).add(l.dateKey);
+      }
+    }
+
+    var longestStreak = 0;
+    for (final dateSet in logsByCycle.values) {
+      final sorted = dateSet.toList()..sort();
+      var currentRun = 0;
+      String? prev;
+      for (final d in sorted) {
+        if (prev != null && JalaliUtils.daysBetween(prev, d) == 1) {
+          currentRun++;
+        } else {
+          currentRun = 1;
+        }
+        if (currentRun > longestStreak) longestStreak = currentRun;
+        prev = d;
+      }
+    }
+
+    // ۲. تحلیل روزهای چالش (شکست‌ها و روزهای پرفشار ویژه/اضطراری) بر اساس روز هفته و دهه چله
+    final weekdayChallenge = List<int>.filled(7, 0);
+    final quarterChallenge = List<int>.filled(4, 0);
+
+    void recordChallengeDate(String dateKey, String? cycleStart) {
+      try {
+        final j = JalaliUtils.toJalali(dateKey);
+        final wIdx = JalaliUtils.persianWeekdayIndex(j);
+        weekdayChallenge[wIdx]++;
+        if (cycleStart != null) {
+          final dayInCycle =
+              (JalaliUtils.daysBetween(cycleStart, dateKey) + 1).clamp(1, 40);
+          final qIdx = ((dayInCycle - 1) ~/ 10).clamp(0, 3);
+          quarterChallenge[qIdx]++;
+        }
+      } catch (_) {}
+    }
+
+    for (final c in cycles) {
+      if (c.status == CycleStatus.broken && c.endDate != null) {
+        recordChallengeDate(c.endDate!, c.startDate);
+      }
+    }
+    for (final l in logs) {
+      if (l.biteType == BiteType.missed ||
+          l.biteType == BiteType.special ||
+          l.biteType == BiteType.emergency) {
+        recordChallengeDate(l.dateKey, cycleById[l.cycleId]?.startDate);
+      }
+    }
+
+    String? weakestWeekday;
+    var weakestWeekdayCount = 0;
+    for (var i = 0; i < 7; i++) {
+      if (weekdayChallenge[i] > weakestWeekdayCount) {
+        weakestWeekdayCount = weekdayChallenge[i];
+        weakestWeekday = '${JalaliUtils.weekdayNames[i]}‌ها';
+      }
+    }
+
+    const quarterLabels = [
+      'دهه اول چله (روز ۱ تا ۱۰)',
+      'دهه دوم چله (روز ۱۱ تا ۲۰)',
+      'دهه سوم چله (روز ۲۱ تا ۳۰)',
+      'دهه چهارم چله (روز ۳۱ تا ۴۰)',
+    ];
+    String? weakestQuarter;
+    var weakestQuarterCount = 0;
+    for (var i = 0; i < 4; i++) {
+      if (quarterChallenge[i] > weakestQuarterCount) {
+        weakestQuarterCount = quarterChallenge[i];
+        weakestQuarter = quarterLabels[i];
+      }
+    }
+
+    // ۳. پرتکرارترین تاکتیک شیطان
+    final tacticFreq = <String, int>{};
+    for (final t in satanTactics) {
+      tacticFreq[t.tacticName] = (tacticFreq[t.tacticName] ?? 0) + 1;
+    }
+    String? topTactic;
+    var topTacticCount = 0;
+    for (final entry in tacticFreq.entries) {
+      if (entry.value > topTacticCount) {
+        topTacticCount = entry.value;
+        topTactic = entry.key;
+      }
+    }
+
+    return SmartHabitInsights(
+      longestStreakDays: longestStreak,
+      weakestWeekdayLabel: weakestWeekday,
+      weakestWeekdayCount: weakestWeekdayCount,
+      weakestQuarterLabel: weakestQuarter,
+      weakestQuarterCount: weakestQuarterCount,
+      topSatanTactic: topTactic,
+      topSatanTacticCount: topTacticCount,
+      totalNotesCount: totalNotes,
+    );
+  }
 }

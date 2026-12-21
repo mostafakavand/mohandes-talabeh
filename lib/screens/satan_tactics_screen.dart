@@ -32,9 +32,10 @@ class _SatanTacticsScreenState extends State<SatanTacticsScreen> {
           return t.habitId == _filterHabitId;
         }).toList();
 
+        final pal = context.pal;
         return Scaffold(
           appBar: AppBar(
-            backgroundColor: AppColors.background,
+            backgroundColor: pal.background,
             surfaceTintColor: Colors.transparent,
             title: const Text(
               'تاکتیک‌های شیطان',
@@ -117,14 +118,14 @@ class _SatanTacticsScreenState extends State<SatanTacticsScreen> {
                           onSelected: (_) =>
                               setState(() => _filterHabitId = null),
                           selectedColor: AppColors.lapis,
-                          backgroundColor: AppColors.surface,
+                          backgroundColor: pal.surface,
                           labelStyle: TextStyle(
                             fontFamily: 'Vazirmatn',
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: _filterHabitId == null
                                 ? Colors.white
-                                : AppColors.textSecondary,
+                                : pal.textSecondary,
                           ),
                         ),
                       ),
@@ -138,14 +139,14 @@ class _SatanTacticsScreenState extends State<SatanTacticsScreen> {
                             onSelected: (_) =>
                                 setState(() => _filterHabitId = h.id),
                             selectedColor: AppColors.lapis,
-                            backgroundColor: AppColors.surface,
+                            backgroundColor: pal.surface,
                             labelStyle: TextStyle(
                               fontFamily: 'Vazirmatn',
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: selected
                                   ? Colors.white
-                                  : AppColors.textSecondary,
+                                  : pal.textSecondary,
                             ),
                           ),
                         );
@@ -161,28 +162,28 @@ class _SatanTacticsScreenState extends State<SatanTacticsScreen> {
                 Container(
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: pal.surface,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: pal.border),
                   ),
-                  child: const Text(
+                  child: Text(
                     'ابتدا در «جدول الف» حداقل یک عادت ثبت کنید تا بتوانید حربه‌ها و راهکارهای مربوط به آن را اینجا یادداشت کنید.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textSecondary, height: 1.6),
+                    style: TextStyle(color: pal.textSecondary, height: 1.6),
                   ),
                 )
               else if (filtered.isEmpty)
                 Container(
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: pal.surface,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: pal.border),
                   ),
-                  child: const Text(
+                  child: Text(
                     'هنوز موردی ثبت نشده است. با دکمه «ثبت حربه و راهکار» اولین تحلیل را بنویسید.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textSecondary, height: 1.6),
+                    style: TextStyle(color: pal.textSecondary, height: 1.6),
                   ),
                 )
               else
@@ -192,9 +193,9 @@ class _SatanTacticsScreenState extends State<SatanTacticsScreen> {
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(15),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: pal.surface,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: pal.border),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,7 +208,7 @@ class _SatanTacticsScreenState extends State<SatanTacticsScreen> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.dangerSoft,
+                                color: pal.dangerSoft,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -223,18 +224,18 @@ class _SatanTacticsScreenState extends State<SatanTacticsScreen> {
                             Expanded(
                               child: Text(
                                 habit?.title ?? 'عادت حذف‌شده',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.lapis,
+                                  color: pal.lapis,
                                 ),
                               ),
                             ),
                             Text(
                               JalaliUtils.formatShort(entry.dateKey),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: AppColors.textMuted,
+                                color: pal.textMuted,
                               ),
                             ),
                           ],
@@ -244,27 +245,27 @@ class _SatanTacticsScreenState extends State<SatanTacticsScreen> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.turquoiseSoft.withValues(alpha: 0.55),
+                            color: pal.turquoiseSoft.withValues(alpha: 0.65),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'راهکار من:',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.turquoise,
+                                  color: pal.turquoise,
                                 ),
                               ),
                               const SizedBox(height: 3),
                               Text(
                                 entry.solutionText,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   height: 1.55,
-                                  color: AppColors.textPrimary,
+                                  color: pal.textPrimary,
                                 ),
                               ),
                             ],
@@ -328,12 +329,13 @@ class _SatanTacticsScreenState extends State<SatanTacticsScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) {
+          final pal = ctx.pal;
           final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
           return Container(
             padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
-            decoration: const BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            decoration: BoxDecoration(
+              color: pal.background,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -378,10 +380,10 @@ class _SatanTacticsScreenState extends State<SatanTacticsScreen> {
                         label: Text(tactic),
                         selected: selected,
                         onSelected: (_) => setS(() => selectedTactic = tactic),
-                        selectedColor: AppColors.dangerSoft,
-                        backgroundColor: AppColors.surface,
+                        selectedColor: pal.dangerSoft,
+                        backgroundColor: pal.surface,
                         side: BorderSide(
-                          color: selected ? AppColors.danger : AppColors.border,
+                          color: selected ? AppColors.danger : pal.border,
                         ),
                         labelStyle: TextStyle(
                           fontFamily: 'Vazirmatn',
@@ -389,7 +391,7 @@ class _SatanTacticsScreenState extends State<SatanTacticsScreen> {
                           fontWeight: FontWeight.w700,
                           color: selected
                               ? AppColors.danger
-                              : AppColors.textPrimary,
+                              : pal.textPrimary,
                         ),
                       );
                     }).toList(),

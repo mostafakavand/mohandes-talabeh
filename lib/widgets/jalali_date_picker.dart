@@ -49,16 +49,17 @@ class _JalaliDatePickerDialogState extends State<_JalaliDatePickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     final startOffset = JalaliUtils.persianWeekdayIndex(_focusedMonth);
     final monthLen = _focusedMonth.monthLength;
     final rowCount = ((startOffset + monthLen) / 7).ceil();
 
     return Dialog(
-      backgroundColor: AppColors.background,
+      backgroundColor: pal.background,
       insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: pal.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -111,10 +112,10 @@ class _JalaliDatePickerDialogState extends State<_JalaliDatePickerDialog> {
                         child: Center(
                           child: Text(
                             w,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.textSecondary,
+                              color: pal.textSecondary,
                             ),
                           ),
                         ),
@@ -161,8 +162,8 @@ class _JalaliDatePickerDialogState extends State<_JalaliDatePickerDialog> {
                             color: isSelected
                                 ? Colors.white
                                 : isOutOfRange
-                                    ? AppColors.textMuted
-                                    : AppColors.textPrimary,
+                                    ? pal.textMuted
+                                    : pal.textPrimary,
                           ),
                         ),
                       ),

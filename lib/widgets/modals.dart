@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
+import '../screens/pin_lock_screen.dart';
 import '../services/chelle_engine.dart';
 import '../services/notification_service.dart';
 import '../services/update_service.dart';
@@ -48,16 +49,17 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
+        final pal = context.pal;
         final s = widget.controller.settings;
         final perms = widget.controller.permissionStatus;
         final reminders = widget.controller.reminders;
 
         return Dialog(
-          backgroundColor: AppColors.background,
+          backgroundColor: pal.background,
           insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(26),
-            side: const BorderSide(color: AppColors.border),
+            side: BorderSide(color: pal.border),
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
@@ -72,12 +74,12 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.turquoiseSoft,
+                          color: pal.turquoiseSoft,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.tune_rounded,
-                          color: AppColors.turquoise,
+                          color: pal.turquoise,
                           size: 22,
                         ),
                       ),
@@ -87,11 +89,11 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'تنظیمات و پشتیبان‌گیری',
+                              'تنظیمات و امنیت',
                               style: Theme.of(context).textTheme.titleLarge,
                             ),
                             Text(
-                              'یادآور شبانه، مجوزها و فایل بکاپ آفلاین',
+                              'تم، قفل برنامه، یادآورها و بکاپ آفلاین',
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ],
@@ -107,13 +109,142 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                   const PersianOrnamentDivider(),
                   const SizedBox(height: 16),
 
+                  // بخش ظاهر برنامه (حالت روشن / تاریک / هماهنگ با گوشی)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: pal.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: pal.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              pal.isDark
+                                  ? Icons.dark_mode_rounded
+                                  : Icons.light_mode_rounded,
+                              color: pal.gold,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'تم و ظاهر برنامه',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: pal.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            _ThemeChoicePill(
+                              label: 'روشن',
+                              icon: Icons.wb_sunny_rounded,
+                              selected: s.themeMode == 'light',
+                              onTap: () =>
+                                  widget.controller.updateThemeMode('light'),
+                            ),
+                            const SizedBox(width: 6),
+                            _ThemeChoicePill(
+                              label: 'تاریک (شب)',
+                              icon: Icons.nights_stay_rounded,
+                              selected: s.themeMode == 'dark',
+                              onTap: () =>
+                                  widget.controller.updateThemeMode('dark'),
+                            ),
+                            const SizedBox(width: 6),
+                            _ThemeChoicePill(
+                              label: 'سیستم',
+                              icon: Icons.phone_android_rounded,
+                              selected: s.themeMode == 'system',
+                              onTap: () =>
+                                  widget.controller.updateThemeMode('system'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // بخش قفل امنیتی برنامه (پین ۴ رقمی)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: pal.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: pal.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          s.isLockEnabled
+                              ? Icons.lock_rounded
+                              : Icons.lock_open_rounded,
+                          color: s.isLockEnabled ? pal.turquoise : pal.lapis,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'قفل امنیتی برنامه',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
+                                  color: pal.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                s.isLockEnabled
+                                    ? 'فعال (محافظت با رمز ۴ رقمی)'
+                                    : 'غیرفعال (محافظت از جدول الف و یادداشت‌ها)',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: pal.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        OutlinedButton(
+                          onPressed: () => showConfigurePinDialog(
+                            context,
+                            widget.controller,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                          ),
+                          child: Text(
+                            s.isLockEnabled ? 'مدیریت' : 'تنظیم رمز',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
                   // بخش یادآوری‌های متعدد با ساعت و متن دلخواه
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: pal.surface,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: pal.border),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,16 +304,14 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                                 vertical: 8,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.surfaceWarm.withValues(
-                                  alpha: 0.55,
+                                color: pal.surfaceWarm.withValues(
+                                  alpha: 0.65,
                                 ),
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: r.enabled
-                                      ? AppColors.turquoise.withValues(
-                                          alpha: 0.35,
-                                        )
-                                      : AppColors.border,
+                                      ? pal.turquoise.withValues(alpha: 0.45)
+                                      : pal.border,
                                 ),
                               ),
                               child: Column(
@@ -196,16 +325,16 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                                           vertical: 3,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: AppColors.turquoiseSoft,
+                                          color: pal.turquoiseSoft,
                                           borderRadius:
                                               BorderRadius.circular(8),
                                         ),
                                         child: Text(
                                           rTime,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w800,
-                                            color: AppColors.turquoise,
+                                            color: pal.turquoise,
                                           ),
                                         ),
                                       ),
@@ -328,9 +457,9 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: pal.surface,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: pal.border),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -403,9 +532,9 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: pal.surface,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: pal.border),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,9 +599,9 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: pal.surface,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: pal.border),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -583,9 +712,9 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: pal.surface,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: pal.border),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -930,6 +1059,62 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
   }
 }
 
+class _ThemeChoicePill extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ThemeChoicePill({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? pal.turquoiseSoft : pal.surfaceWarm,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? pal.turquoise : pal.border,
+              width: selected ? 1.4 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 14,
+                color: selected ? pal.turquoise : pal.textSecondary,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.2,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? pal.turquoise : pal.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PermissionStatusRow extends StatelessWidget {
   final String title;
   final bool granted;
@@ -1006,13 +1191,14 @@ class _PermissionGuideDialog extends StatelessWidget {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
+        final pal = context.pal;
         final perms = controller.permissionStatus;
         return Dialog(
-          backgroundColor: AppColors.background,
+          backgroundColor: pal.background,
           insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(26),
-            side: const BorderSide(color: AppColors.border),
+            side: BorderSide(color: pal.border),
           ),
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -1151,15 +1337,16 @@ class _StepInstructionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: granted ? AppColors.smallBiteSoft : AppColors.surface,
+        color: granted ? pal.smallBiteSoft : pal.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: granted
               ? AppColors.smallBite.withValues(alpha: 0.4)
-              : AppColors.border,
+              : pal.border,
         ),
       ),
       child: Column(
@@ -1285,12 +1472,13 @@ class _PendingResetDialogState extends State<_PendingResetDialog> {
     final emergencyRem =
         (ChelleCycle.maxEmergencyBites - counts.emergency).clamp(0, 1);
 
+    final pal = context.pal;
     return Dialog(
-      backgroundColor: AppColors.background,
+      backgroundColor: pal.background,
       insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(26),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: pal.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -1339,9 +1527,9 @@ class _PendingResetDialogState extends State<_PendingResetDialog> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: pal.surface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: pal.border),
                 ),
                 child: Text(
                   'ساعت ۱۲ شب گذشته و وضعیت عادت «${widget.item.habit.title}» برای تاریخ $formattedDates ثبت نشده است.\nآیا این عادت انجام نشده و می‌خواهید چله فقط برای همین عادت از روز اول ریست شود؟',
@@ -1472,6 +1660,7 @@ class _RetroBiteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     return InkWell(
       onTap: enabled ? onTap : null,
       borderRadius: BorderRadius.circular(14),
@@ -1479,11 +1668,11 @@ class _RetroBiteButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: enabled
-              ? color.withValues(alpha: 0.1)
-              : AppColors.surfaceWarm.withValues(alpha: 0.4),
+              ? color.withValues(alpha: 0.12)
+              : pal.surfaceWarm.withValues(alpha: 0.4),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: enabled ? color.withValues(alpha: 0.5) : AppColors.border,
+            color: enabled ? color.withValues(alpha: 0.5) : pal.border,
           ),
         ),
         child: Text(
@@ -1491,7 +1680,7 @@ class _RetroBiteButton extends StatelessWidget {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
-            color: enabled ? color : AppColors.textMuted,
+            color: enabled ? color : pal.textMuted,
           ),
         ),
       ),
@@ -1554,14 +1743,15 @@ class _NextChelleSetupDialogState extends State<_NextChelleSetupDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     final nextCycleNum = widget.item.completedCycle.cycleNumber + 1;
 
     return Dialog(
-      backgroundColor: AppColors.background,
+      backgroundColor: pal.background,
       insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(26),
-        side: const BorderSide(color: AppColors.gold, width: 1.4),
+        side: BorderSide(color: pal.gold, width: 1.4),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -1734,18 +1924,25 @@ class _CycleAnalysisDialogState extends State<_CycleAnalysisDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     final counts = ChelleEngine.countBitesInCycle(
       widget.cycle.id!,
       widget.controller.logs,
     );
+    final cycleNotes = widget.controller.logs
+        .where((l) =>
+            l.cycleId == widget.cycle.id &&
+            (l.note ?? '').trim().isNotEmpty)
+        .toList()
+      ..sort((a, b) => b.dateKey.compareTo(a.dateKey));
     final milestoneFa = toPersianDigits(widget.milestoneDay);
 
     return Dialog(
-      backgroundColor: AppColors.background,
+      backgroundColor: pal.background,
       insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(26),
-        side: const BorderSide(color: AppColors.turquoise, width: 1.4),
+        side: BorderSide(color: pal.turquoise, width: 1.4),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -1760,12 +1957,12 @@ class _CycleAnalysisDialogState extends State<_CycleAnalysisDialog> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.turquoiseSoft,
+                      color: pal.turquoiseSoft,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.analytics_rounded,
-                      color: AppColors.turquoise,
+                      color: pal.turquoise,
                       size: 24,
                     ),
                   ),
@@ -1780,10 +1977,10 @@ class _CycleAnalysisDialogState extends State<_CycleAnalysisDialog> {
                         ),
                         Text(
                           widget.habit.title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.turquoise,
+                            color: pal.turquoise,
                           ),
                         ),
                       ],
@@ -1795,21 +1992,56 @@ class _CycleAnalysisDialogState extends State<_CycleAnalysisDialog> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: pal.surface,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: pal.border),
                 ),
                 child: Text(
                   toPersianDigits(
                     'عملکرد تا اینجا: ${counts.small} لقمه کوچک • ${counts.special} لقمه ویژه • ${counts.emergency} لقمه اضطراری',
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.lapis,
+                    color: pal.lapis,
                   ),
                 ),
               ),
+              if (cycleNotes.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: pal.goldSoft.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: pal.gold.withValues(alpha: 0.45)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'یادداشت‌های ثبت‌شده در این چله:',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: pal.gold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      ...cycleNotes.take(4).map((l) => Padding(
+                            padding: const EdgeInsets.only(bottom: 3),
+                            child: Text(
+                              '• ${JalaliUtils.formatShort(l.dateKey)}: ${l.note}',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: pal.textPrimary,
+                              ),
+                            ),
+                          )),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               TextFormField(
                 controller: _strengthsCtrl,

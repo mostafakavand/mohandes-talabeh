@@ -276,6 +276,7 @@ class HabitLog {
   final String dateKey;
   final BiteType biteType;
   final String updatedAt;
+  final String? note;
 
   const HabitLog({
     this.id,
@@ -284,6 +285,7 @@ class HabitLog {
     required this.dateKey,
     required this.biteType,
     required this.updatedAt,
+    this.note,
   });
 
   HabitLog copyWith({
@@ -293,6 +295,8 @@ class HabitLog {
     String? dateKey,
     BiteType? biteType,
     String? updatedAt,
+    String? note,
+    bool clearNote = false,
   }) {
     return HabitLog(
       id: id ?? this.id,
@@ -301,6 +305,7 @@ class HabitLog {
       dateKey: dateKey ?? this.dateKey,
       biteType: biteType ?? this.biteType,
       updatedAt: updatedAt ?? this.updatedAt,
+      note: clearNote ? null : (note ?? this.note),
     );
   }
 
@@ -311,6 +316,7 @@ class HabitLog {
         'date_key': dateKey,
         'bite_type': biteType.dbValue,
         'updated_at': updatedAt,
+        'note': note,
       };
 
   factory HabitLog.fromMap(Map<String, dynamic> map) => HabitLog(
@@ -320,6 +326,7 @@ class HabitLog {
         dateKey: map['date_key'] as String,
         biteType: BiteType.fromDb(map['bite_type'] as String),
         updatedAt: map['updated_at'] as String,
+        note: map['note'] as String?,
       );
 }
 
@@ -330,6 +337,9 @@ class AppSettings {
   final String? lastBackupAt;
   final bool onboardingCompleted;
   final int analysisIntervalDays;
+  final String themeMode; // 'light', 'dark', 'system'
+  final String? appPin; // 4-digit optional PIN
+  final String? lastBackupReminderDismissedAt;
 
   const AppSettings({
     this.notificationEnabled = true,
@@ -338,7 +348,12 @@ class AppSettings {
     this.lastBackupAt,
     this.onboardingCompleted = false,
     this.analysisIntervalDays = 10,
+    this.themeMode = 'light',
+    this.appPin,
+    this.lastBackupReminderDismissedAt,
   });
+
+  bool get isLockEnabled => appPin != null && appPin!.length == 4;
 
   AppSettings copyWith({
     bool? notificationEnabled,
@@ -348,6 +363,10 @@ class AppSettings {
     bool clearLastBackupAt = false,
     bool? onboardingCompleted,
     int? analysisIntervalDays,
+    String? themeMode,
+    String? appPin,
+    bool clearAppPin = false,
+    String? lastBackupReminderDismissedAt,
   }) {
     return AppSettings(
       notificationEnabled: notificationEnabled ?? this.notificationEnabled,
@@ -358,6 +377,10 @@ class AppSettings {
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       analysisIntervalDays:
           (analysisIntervalDays ?? this.analysisIntervalDays).clamp(2, 40),
+      themeMode: themeMode ?? this.themeMode,
+      appPin: clearAppPin ? null : (appPin ?? this.appPin),
+      lastBackupReminderDismissedAt:
+          lastBackupReminderDismissedAt ?? this.lastBackupReminderDismissedAt,
     );
   }
 
@@ -368,6 +391,9 @@ class AppSettings {
         'last_backup_at': lastBackupAt,
         'onboarding_completed': onboardingCompleted,
         'analysis_interval_days': analysisIntervalDays,
+        'theme_mode': themeMode,
+        'app_pin': appPin,
+        'last_backup_reminder_dismissed_at': lastBackupReminderDismissedAt,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -378,7 +404,33 @@ class AppSettings {
         onboardingCompleted: (json['onboarding_completed'] as bool?) ?? false,
         analysisIntervalDays:
             ((json['analysis_interval_days'] as int?) ?? 10).clamp(2, 40),
+        themeMode: (json['theme_mode'] as String?) ?? 'light',
+        appPin: json['app_pin'] as String?,
+        lastBackupReminderDismissedAt:
+            json['last_backup_reminder_dismissed_at'] as String?,
       );
+}
+
+class SmartHabitInsights {
+  final int longestStreakDays;
+  final String? weakestWeekdayLabel;
+  final int weakestWeekdayCount;
+  final String? weakestQuarterLabel;
+  final int weakestQuarterCount;
+  final String? topSatanTactic;
+  final int topSatanTacticCount;
+  final int totalNotesCount;
+
+  const SmartHabitInsights({
+    required this.longestStreakDays,
+    this.weakestWeekdayLabel,
+    this.weakestWeekdayCount = 0,
+    this.weakestQuarterLabel,
+    this.weakestQuarterCount = 0,
+    this.topSatanTactic,
+    this.topSatanTacticCount = 0,
+    this.totalNotesCount = 0,
+  });
 }
 
 class HabitCycleProgress {

@@ -18,14 +18,15 @@ class BiteDistributionChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     final total = smallCount + specialCount + emergencyCount;
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: pal.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: pal.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,6 +52,7 @@ class BiteDistributionChart extends StatelessWidget {
                         special: specialCount,
                         emergency: emergencyCount,
                         progress: anim,
+                        emptyTrackColor: pal.surfaceWarm,
                       ),
                       child: Center(
                         child: Column(
@@ -58,17 +60,17 @@ class BiteDistributionChart extends StatelessWidget {
                           children: [
                             Text(
                               toPersianDigits(total),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
+                                color: pal.textPrimary,
                               ),
                             ),
-                            const Text(
+                            Text(
                               'کل ثبت‌ها',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: AppColors.textSecondary,
+                                color: pal.textSecondary,
                               ),
                             ),
                           ],
@@ -128,6 +130,7 @@ class _LegendItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     final pct = total == 0 ? 0 : ((count / total) * 100).round();
     return Row(
       children: [
@@ -143,15 +146,19 @@ class _LegendItem extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: pal.textPrimary,
+            ),
           ),
         ),
         Text(
           toPersianDigits('$count ($pct٪)'),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: AppColors.textSecondary,
+            color: pal.textSecondary,
           ),
         ),
       ],
@@ -164,12 +171,14 @@ class _DonutChartPainter extends CustomPainter {
   final int special;
   final int emergency;
   final double progress;
+  final Color emptyTrackColor;
 
   _DonutChartPainter({
     required this.small,
     required this.special,
     required this.emergency,
     required this.progress,
+    required this.emptyTrackColor,
   });
 
   @override
@@ -183,7 +192,7 @@ class _DonutChartPainter extends CustomPainter {
 
     if (total == 0) {
       final emptyPaint = Paint()
-        ..color = AppColors.surfaceWarm
+        ..color = emptyTrackColor
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth;
       canvas.drawArc(rect, 0, math.pi * 2, false, emptyPaint);
@@ -258,12 +267,13 @@ class DailyActivityChart extends StatelessWidget {
       countsByDay[k] = (small: s, special: sp, emergency: em);
     }
 
+    final pal = context.pal;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: pal.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: pal.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,10 +324,10 @@ class DailyActivityChart extends StatelessWidget {
                             if (total > 0)
                               Text(
                                 toPersianDigits(total),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.textSecondary,
+                                  color: pal.textSecondary,
                                 ),
                               ),
                             const SizedBox(height: 4),
@@ -325,7 +335,7 @@ class DailyActivityChart extends StatelessWidget {
                               height: barMaxH,
                               alignment: Alignment.bottomCenter,
                               decoration: BoxDecoration(
-                                color: AppColors.surfaceWarm.withValues(alpha: 0.45),
+                                color: pal.surfaceWarm.withValues(alpha: 0.45),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: ClipRRect(
@@ -360,8 +370,8 @@ class DailyActivityChart extends StatelessWidget {
                                 fontWeight:
                                     isToday ? FontWeight.w800 : FontWeight.w500,
                                 color: isToday
-                                    ? AppColors.turquoise
-                                    : AppColors.textSecondary,
+                                    ? pal.turquoise
+                                    : pal.textSecondary,
                               ),
                             ),
                           ],
