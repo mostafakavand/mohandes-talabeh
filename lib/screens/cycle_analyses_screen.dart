@@ -974,10 +974,12 @@ class _CycleAnalysesScreenState extends State<CycleAnalysesScreen> {
                           );
                           if (!ctx.mounted) return;
                           Navigator.of(ctx).pop();
-                          showAppToast(
-                            ctx,
-                            toPersianDigits('تحلیل روز ${milestone}م ذخیره شد.'),
-                          );
+                          if (context.mounted) {
+                            showAppToast(
+                              context,
+                              toPersianDigits('تحلیل روز $milestoneم ذخیره شد.'),
+                            );
+                          }
                         },
                         icon: const Icon(Icons.check_rounded),
                         label: const Text('ذخیره تحلیل'),

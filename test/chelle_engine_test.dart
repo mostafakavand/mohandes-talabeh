@@ -358,7 +358,7 @@ void main() {
       expect(flags.excessiveSpecial, isTrue);
       expect(flags.excessiveEmergency, isTrue);
 
-      final cleanLogs = [
+      const cleanLogs = [
         HabitLog(
           id: 1,
           habitId: 9,
