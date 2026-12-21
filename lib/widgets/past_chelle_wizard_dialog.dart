@@ -415,6 +415,7 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
   }
 
   Widget _buildStep2(BuildContext context) {
+    final pal = context.pal;
     final specialRem =
         (ChelleCycle.maxSpecialBites - _specialUsedCount).clamp(0, 7);
     final emergencyRem =
