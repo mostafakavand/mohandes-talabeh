@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../data/preset_habits.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../utils/jalali_utils.dart';
 import 'jalali_date_picker.dart';
+import 'preset_habits_dialog.dart';
 
 class HabitFormResult {
   final String title;
@@ -27,19 +29,24 @@ class HabitFormResult {
 Future<HabitFormResult?> showHabitFormSheet(
   BuildContext context, {
   Habit? existing,
+  PresetHabit? initialPreset,
 }) {
   return showModalBottomSheet<HabitFormResult>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) => _HabitFormSheet(existing: existing),
+    builder: (ctx) => _HabitFormSheet(
+      existing: existing,
+      initialPreset: initialPreset,
+    ),
   );
 }
 
 class _HabitFormSheet extends StatefulWidget {
   final Habit? existing;
+  final PresetHabit? initialPreset;
 
-  const _HabitFormSheet({this.existing});
+  const _HabitFormSheet({this.existing, this.initialPreset});
 
   @override
   State<_HabitFormSheet> createState() => _HabitFormSheetState();
@@ -62,12 +69,17 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    _titleCtrl = TextEditingController(text: e?.title ?? '');
-    _smallCtrl = TextEditingController(text: e?.smallBite ?? '');
-    _specialCtrl = TextEditingController(text: e?.specialBite ?? '');
-    _emergencyCtrl = TextEditingController(text: e?.emergencyBite ?? '');
-    _category = (e != null && _categories.contains(e.category))
-        ? e.category
+    final p = widget.initialPreset;
+    _titleCtrl = TextEditingController(text: e?.title ?? p?.title ?? '');
+    _smallCtrl = TextEditingController(text: e?.smallBite ?? p?.smallBite ?? '');
+    _specialCtrl =
+        TextEditingController(text: e?.specialBite ?? p?.specialBite ?? '');
+    _emergencyCtrl = TextEditingController(
+      text: e?.emergencyBite ?? p?.emergencyBite ?? '',
+    );
+    final initCat = e?.category ?? p?.category;
+    _category = (initCat != null && _categories.contains(initCat))
+        ? initCat
         : _categories.first;
     _pastStartKey = JalaliUtils.addDays(JalaliUtils.todayKey(), -1);
   }
@@ -117,9 +129,29 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                'برای هر عادت، سه سطح «لقمه کوچک»، «ویژه» و «اضطراری» تعیین کنید.',
+                'برای هر عادت، سه سطح «لقمه کوچک»، «ویژه» و «اضطراری» تعیین کنید (در صورت نبودن لقمه اضطراری، «ندارد» بنویسید).',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
+              if (!isEdit) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final chosen = await showPresetHabitSelectorForForm(context);
+                    if (chosen == null || !mounted) return;
+                    setState(() {
+                      _titleCtrl.text = chosen.title;
+                      if (_categories.contains(chosen.category)) {
+                        _category = chosen.category;
+                      }
+                      _smallCtrl.text = chosen.smallBite;
+                      _specialCtrl.text = chosen.specialBite;
+                      _emergencyCtrl.text = chosen.emergencyBite;
+                    });
+                  },
+                  icon: const Icon(Icons.auto_stories_rounded, size: 18),
+                  label: const Text('انتخاب از عادت‌های آماده دوره'),
+                ),
+              ],
               const SizedBox(height: 16),
               TextFormField(
                 controller: _titleCtrl,
@@ -180,10 +212,11 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
               const SizedBox(height: 12),
               _BiteInputField(
                 controller: _emergencyCtrl,
-                label: 'لقمه اضطراری (حداکثر ۱ بار در چله)',
-                hint: 'مثلاً: خواندن ۱ پاراگراف / ۵ دقیقه نرمش در خانه',
+                label: 'لقمه اضطراری (سقف ۱ بار در چله یا «ندارد»)',
+                hint: 'مثلاً: خواندن ۱ خط / یا «ندارد»',
                 color: AppColors.emergencyBite,
                 icon: Icons.bolt_rounded,
+                isOptionalNone: true,
               ),
               if (!isEdit) ...[
                 const SizedBox(height: 12),
@@ -316,12 +349,13 @@ class _HabitFormSheetState extends State<_HabitFormSheet> {
               FilledButton(
                 onPressed: () {
                   if (!_formKey.currentState!.validate()) return;
+                  final emRaw = _emergencyCtrl.text.trim();
                   Navigator.of(context).pop(HabitFormResult(
                     title: _titleCtrl.text.trim(),
                     category: _category,
                     smallBite: _smallCtrl.text.trim(),
                     specialBite: _specialCtrl.text.trim(),
-                    emergencyBite: _emergencyCtrl.text.trim(),
+                    emergencyBite: emRaw.isEmpty ? 'ندارد' : emRaw,
                     activateImmediately: _activateNow,
                     pastStartDateKey:
                         (_activateNow && _startedInPast) ? _pastStartKey : null,
@@ -347,6 +381,7 @@ class _BiteInputField extends StatelessWidget {
   final String hint;
   final Color color;
   final IconData icon;
+  final bool isOptionalNone;
 
   const _BiteInputField({
     required this.controller,
@@ -354,6 +389,7 @@ class _BiteInputField extends StatelessWidget {
     required this.hint,
     required this.color,
     required this.icon,
+    this.isOptionalNone = false,
   });
 
   @override
@@ -364,6 +400,19 @@ class _BiteInputField extends StatelessWidget {
         labelText: label,
         hintText: hint,
         prefixIcon: Icon(icon, color: color, size: 20),
+        suffixIcon: isOptionalNone
+            ? TextButton(
+                onPressed: () => controller.text = 'ندارد',
+                child: Text(
+                  'ندارد',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              )
+            : null,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: color.withValues(alpha: 0.35)),
@@ -373,8 +422,10 @@ class _BiteInputField extends StatelessWidget {
           borderSide: BorderSide(color: color, width: 1.6),
         ),
       ),
-      validator: (v) =>
-          (v == null || v.trim().isEmpty) ? 'این مورد را وارد کنید' : null,
+      validator: (v) {
+        if (isOptionalNone) return null;
+        return (v == null || v.trim().isEmpty) ? 'این مورد را وارد کنید' : null;
+      },
     );
   }
 }

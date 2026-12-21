@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../data/preset_habits.dart';
 import '../models/models.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
@@ -9,9 +10,13 @@ import 'habit_form_sheet.dart';
 /// جریان یکپارچه ایجاد عادت جدید (هم از امروز و هم برای عادت‌های شروع‌شده از گذشته)
 Future<void> handleCreateHabitFlow(
   BuildContext context,
-  AppController controller,
-) async {
-  final res = await showHabitFormSheet(context);
+  AppController controller, {
+  PresetHabit? initialPreset,
+}) async {
+  final res = await showHabitFormSheet(
+    context,
+    initialPreset: initialPreset,
+  );
   if (res == null || !context.mounted) return;
 
   if (res.activateImmediately &&
@@ -518,8 +523,9 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
                         ),
                         const SizedBox(width: 6),
                         _MiniBiteChip(
-                          label: 'اضطراری',
+                          label: _activeHasEmergency ? 'اضطراری' : 'ندارد',
                           color: AppColors.emergencyBite,
+                          enabled: _activeHasEmergency,
                           selected: current == BiteType.emergency,
                           onTap: () => _setDayBite(dKey, BiteType.emergency),
                         ),
@@ -533,6 +539,11 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
         ),
       ],
     );
+  }
+
+  bool get _activeHasEmergency {
+    final t = _activeEmergencyCtrl.text.trim();
+    return t.isNotEmpty && t != 'ندارد';
   }
 
   void _setDayBite(String dateKey, BiteType bite) {
@@ -551,6 +562,10 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
       }
     }
     if (bite == BiteType.emergency) {
+      if (!_activeHasEmergency) {
+        showAppToast(context, 'این عادت لقمه اضطراری ندارد.', isError: true);
+        return;
+      }
       final used = _activeDayLogs.entries
           .where((e) => e.key != dateKey && e.value == BiteType.emergency)
           .length;
@@ -564,23 +579,20 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
 
   bool _validateStep1() {
     for (final c in _pastControllers) {
-      if (c.small.text.trim().isEmpty ||
-          c.special.text.trim().isEmpty ||
-          c.emergency.text.trim().isEmpty) {
+      if (c.small.text.trim().isEmpty || c.special.text.trim().isEmpty) {
         showAppToast(
           context,
-          'لطفاً لقمه‌های همه چله‌های گذشته را تکمیل کنید.',
+          'لطفاً لقمه کوچک و ویژه همه چله‌های گذشته را تکمیل کنید.',
           isError: true,
         );
         return false;
       }
     }
     if (_activeSmallCtrl.text.trim().isEmpty ||
-        _activeSpecialCtrl.text.trim().isEmpty ||
-        _activeEmergencyCtrl.text.trim().isEmpty) {
+        _activeSpecialCtrl.text.trim().isEmpty) {
       showAppToast(
         context,
-        'لطفاً لقمه‌های چله فعلی را وارد کنید.',
+        'لطفاً لقمه کوچک و ویژه چله فعلی را وارد کنید.',
         isError: true,
       );
       return false;
@@ -606,7 +618,9 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
         .map((c) => (
               smallBite: c.small.text.trim(),
               specialBite: c.special.text.trim(),
-              emergencyBite: c.emergency.text.trim(),
+              emergencyBite: c.emergency.text.trim().isEmpty
+                  ? 'ندارد'
+                  : c.emergency.text.trim(),
             ))
         .toList();
 
@@ -618,7 +632,9 @@ class _PastChelleWizardDialogState extends State<_PastChelleWizardDialog> {
       pastCompletedBites: pastBites,
       activeSmallBite: _activeSmallCtrl.text.trim(),
       activeSpecialBite: _activeSpecialCtrl.text.trim(),
-      activeEmergencyBite: _activeEmergencyCtrl.text.trim(),
+      activeEmergencyBite: _activeEmergencyCtrl.text.trim().isEmpty
+          ? 'ندارد'
+          : _activeEmergencyCtrl.text.trim(),
       activeDayLogs: _activeDayLogs,
     );
 
@@ -632,29 +648,40 @@ class _MiniBiteChip extends StatelessWidget {
   final String label;
   final Color color;
   final bool selected;
+  final bool enabled;
   final VoidCallback onTap;
 
   const _MiniBiteChip({
     required this.label,
     required this.color,
     required this.selected,
+    this.enabled = true,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     return Expanded(
       child: InkWell(
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(10),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(
-            color: selected ? color : color.withValues(alpha: 0.08),
+            color: selected
+                ? color
+                : enabled
+                    ? color.withValues(alpha: 0.08)
+                    : pal.surfaceWarm.withValues(alpha: 0.35),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: selected ? color : color.withValues(alpha: 0.35),
+              color: selected
+                  ? color
+                  : enabled
+                      ? color.withValues(alpha: 0.35)
+                      : pal.border,
             ),
           ),
           child: Text(
@@ -663,7 +690,11 @@ class _MiniBiteChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : color,
+              color: selected
+                  ? Colors.white
+                  : enabled
+                      ? color
+                      : pal.textMuted,
             ),
           ),
         ),

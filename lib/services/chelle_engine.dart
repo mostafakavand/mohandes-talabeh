@@ -47,9 +47,15 @@ class ChelleEngine {
     required String dateKey,
     required BiteType newBite,
     required List<HabitLog> allLogs,
+    ChelleCycle? cycle,
   }) {
     if (newBite == BiteType.small || newBite == BiteType.missed) {
       return null;
+    }
+    if (newBite == BiteType.emergency &&
+        cycle != null &&
+        !cycle.hasEmergencyBite) {
+      return 'این عادت لقمه اضطراری ندارد.';
     }
     final counts = countBitesInCycle(
       cycleId,

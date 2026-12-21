@@ -125,6 +125,9 @@ class Habit {
     this.initialFailures = 0,
   });
 
+  bool get hasEmergencyBite =>
+      emergencyBite.trim().isNotEmpty && emergencyBite.trim() != 'ندارد';
+
   Habit copyWith({
     int? id,
     String? title,
@@ -206,6 +209,9 @@ class ChelleCycle {
     required this.createdAt,
     this.baselineDay = 1,
   });
+
+  bool get hasEmergencyBite =>
+      emergencyBite.trim().isNotEmpty && emergencyBite.trim() != 'ندارد';
 
   ChelleCycle copyWith({
     int? id,

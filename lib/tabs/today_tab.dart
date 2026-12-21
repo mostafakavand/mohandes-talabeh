@@ -12,6 +12,7 @@ import '../widgets/app_toast.dart';
 import '../widgets/modals.dart';
 import '../widgets/motion.dart';
 import '../widgets/past_chelle_wizard_dialog.dart';
+import '../widgets/preset_habits_dialog.dart';
 
 class TodayTab extends StatefulWidget {
   final AppController controller;
@@ -640,6 +641,8 @@ class _TodayTabState extends State<TodayTab> {
             key: widget.habitsAreaKey,
             child: _EmptyTodayState(
               isToday: _selectedDateKey == todayKey,
+              onPickPresets: () =>
+                  showBulkPresetHabitsDialog(context, controller),
               onAddHabit: () => handleCreateHabitFlow(context, controller),
               onGoToTableA: widget.onGoToTableA,
             ),
@@ -1279,10 +1282,14 @@ class _HabitTodayCardState extends State<_HabitTodayCard> {
               ),
               const SizedBox(width: 8),
               _QuotaPill(
-                label: toPersianDigits(
-                  'سهمیه اضطراری: ${widget.emergencyRemaining} از ۱',
-                ),
-                color: AppColors.emergencyBite,
+                label: widget.cycle.hasEmergencyBite
+                    ? toPersianDigits(
+                        'سهمیه اضطراری: ${widget.emergencyRemaining} از ۱',
+                      )
+                    : 'اضطراری: ندارد',
+                color: widget.cycle.hasEmergencyBite
+                    ? AppColors.emergencyBite
+                    : pal.textMuted,
               ),
             ],
           ),
@@ -1309,11 +1316,14 @@ class _HabitTodayCardState extends State<_HabitTodayCard> {
           const SizedBox(height: 8),
           _BiteOptionTile(
             title: 'لقمه اضطراری',
-            subtitle: widget.cycle.emergencyBite,
+            subtitle: widget.cycle.hasEmergencyBite
+                ? widget.cycle.emergencyBite
+                : 'ندارد (برای این عادت مجاز نیست)',
             type: BiteType.emergency,
             selected: currentBite == BiteType.emergency,
-            enabled: widget.emergencyRemaining > 0 ||
-                currentBite == BiteType.emergency,
+            enabled: widget.cycle.hasEmergencyBite &&
+                (widget.emergencyRemaining > 0 ||
+                    currentBite == BiteType.emergency),
             onTap: () => widget.onSelectBite(BiteType.emergency),
           ),
 
@@ -1578,11 +1588,13 @@ class _BiteOptionTile extends StatelessWidget {
 
 class _EmptyTodayState extends StatelessWidget {
   final bool isToday;
+  final VoidCallback onPickPresets;
   final VoidCallback onAddHabit;
   final VoidCallback onGoToTableA;
 
   const _EmptyTodayState({
     required this.isToday,
+    required this.onPickPresets,
     required this.onAddHabit,
     required this.onGoToTableA,
   });
@@ -1634,11 +1646,17 @@ class _EmptyTodayState extends StatelessWidget {
           if (isToday) ...[
             const SizedBox(height: 18),
             FilledButton.icon(
-              onPressed: onAddHabit,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('افزودن اولین عادت چله'),
+              onPressed: onPickPresets,
+              icon: const Icon(Icons.auto_stories_rounded),
+              label: const Text('انتخاب از عادت‌های آماده دوره'),
             ),
             const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: onAddHabit,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('افزودن عادت جدید به صورت دستی'),
+            ),
+            const SizedBox(height: 6),
             TextButton(
               onPressed: onGoToTableA,
               child: const Text('مشاهده جدول الف'),

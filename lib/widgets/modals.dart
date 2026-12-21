@@ -1602,9 +1602,11 @@ class _PendingResetDialogState extends State<_PendingResetDialog> {
                 ),
                 const SizedBox(height: 8),
                 _RetroBiteButton(
-                  label: 'لقمه اضطراری (${toPersianDigits(emergencyRem)} باقی‌مانده): ${widget.item.cycle.emergencyBite}',
+                  label: widget.item.cycle.hasEmergencyBite
+                      ? 'لقمه اضطراری (${toPersianDigits(emergencyRem)} باقی‌مانده): ${widget.item.cycle.emergencyBite}'
+                      : 'لقمه اضطراری: ندارد',
                   color: AppColors.emergencyBite,
-                  enabled: emergencyRem > 0,
+                  enabled: widget.item.cycle.hasEmergencyBite && emergencyRem > 0,
                   onTap: () => _logMissingDate(BiteType.emergency),
                 ),
                 const SizedBox(height: 8),
@@ -1833,21 +1835,20 @@ class _NextChelleSetupDialogState extends State<_NextChelleSetupDialog> {
               TextFormField(
                 controller: _emergencyCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'لقمه اضطراری چله بعدی (سقف ۱ بار)',
+                  labelText: 'لقمه اضطراری چله بعدی (سقف ۱ بار یا «ندارد»)',
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'مقدار را بنویسید' : null,
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () async {
                   if (!_formKey.currentState!.validate()) return;
                   if (widget.item.habit.id != null) {
+                    final emText = _emergencyCtrl.text.trim();
                     await widget.controller.startNewChelleForHabit(
                       habitId: widget.item.habit.id!,
                       smallBite: _smallCtrl.text.trim(),
                       specialBite: _specialCtrl.text.trim(),
-                      emergencyBite: _emergencyCtrl.text.trim(),
+                      emergencyBite: emText.isEmpty ? 'ندارد' : emText,
                     );
                   }
                   if (context.mounted) Navigator.of(context).pop();
@@ -2186,6 +2187,14 @@ class _ChangeCycleStartDateDialogState
       }
     }
     if (bite == BiteType.emergency) {
+      if (!widget.cycle.hasEmergencyBite) {
+        showAppToast(
+          context,
+          'این عادت لقمه اضطراری ندارد.',
+          isError: true,
+        );
+        return;
+      }
       final used = _dayLogs.entries
           .where((e) => e.key != dateKey && e.value == BiteType.emergency)
           .length;
@@ -2312,8 +2321,11 @@ class _ChangeCycleStartDateDialogState
                               ),
                               const SizedBox(width: 6),
                               _StartDateBiteChip(
-                                label: 'اضطراری',
+                                label: widget.cycle.hasEmergencyBite
+                                    ? 'اضطراری'
+                                    : 'ندارد',
                                 color: AppColors.emergencyBite,
+                                enabled: widget.cycle.hasEmergencyBite,
                                 selected: current == BiteType.emergency,
                                 onTap: () =>
                                     _setDayBite(dKey, BiteType.emergency),
@@ -2470,35 +2482,46 @@ class _StartDateBiteChip extends StatelessWidget {
   final String label;
   final Color color;
   final bool selected;
+  final bool enabled;
   final VoidCallback onTap;
 
   const _StartDateBiteChip({
     required this.label,
     required this.color,
     required this.selected,
+    this.enabled = true,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.pal;
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 7),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? color : color.withValues(alpha: 0.1),
+            color: selected
+                ? color
+                : enabled
+                    ? color.withValues(alpha: 0.1)
+                    : pal.surfaceWarm.withValues(alpha: 0.35),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: color),
+            border: Border.all(color: enabled ? color : pal.border),
           ),
           child: Text(
             label,
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : color,
+              color: selected
+                  ? Colors.white
+                  : enabled
+                      ? color
+                      : pal.textMuted,
             ),
           ),
         ),

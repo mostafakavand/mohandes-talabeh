@@ -7,6 +7,7 @@ import '../utils/list_ext.dart';
 import '../widgets/habit_form_sheet.dart';
 import '../widgets/modals.dart';
 import '../widgets/past_chelle_wizard_dialog.dart';
+import '../widgets/preset_habits_dialog.dart';
 
 class TableATab extends StatefulWidget {
   final AppController controller;
@@ -96,6 +97,23 @@ class _TableATabState extends State<TableATab> {
 
             const SizedBox(height: 12),
 
+            // دکمه دسترسی سریع به ۲۴ عادت آماده دوره
+            FilledButton.tonalIcon(
+              onPressed: () => showBulkPresetHabitsDialog(context, controller),
+              style: FilledButton.styleFrom(
+                backgroundColor: pal.goldSoft,
+                foregroundColor: pal.gold,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              ),
+              icon: const Icon(Icons.auto_stories_rounded, size: 20),
+              label: const Text(
+                'افزودن از عادت‌ها و لقمه‌های آماده دوره (۲۴ عادت)',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
             // فیلتر دسته‌بندی
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -135,52 +153,35 @@ class _TableATabState extends State<TableATab> {
                 ),
                 child: Column(
                   children: [
-                    const Text(
+                    Text(
                       'جدول الف شما هنوز خالی است',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
+                        color: pal.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'می‌توانید عادت‌های دلخواه خود را اضافه کنید یا ۳ عادت پیشنهادی نمونه را برای شروع بارگذاری کنید.',
+                    Text(
+                      'می‌توانید عادت‌های دلخواه خود را بسازید یا مستقیماً از فهرست عادت‌ها و لقمه‌های آماده دوره انتخاب کنید.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: AppColors.textSecondary,
+                        color: pal.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 14),
+                    FilledButton.icon(
+                      onPressed: () =>
+                          showBulkPresetHabitsDialog(context, controller),
+                      icon: const Icon(Icons.auto_stories_rounded),
+                      label: const Text('انتخاب از عادت‌های آماده دوره'),
+                    ),
+                    const SizedBox(height: 8),
                     OutlinedButton.icon(
-                      onPressed: () async {
-                        await controller.addHabitToTableA(
-                          title: 'تلاوت و تدبر قرآن',
-                          category: 'مستحب',
-                          smallBite: 'یک صفحه تلاوت همراه با ترجمه',
-                          specialBite: 'نصف صفحه تلاوت',
-                          emergencyBite: 'پنج آیه با حضور قلب',
-                          activateImmediately: true,
-                        );
-                        await controller.addHabitToTableA(
-                          title: 'مطالعه روزانه',
-                          category: 'علمی',
-                          smallBite: 'خواندن ۱۰ صفحه کتاب',
-                          specialBite: 'خواندن ۴ صفحه کتاب',
-                          emergencyBite: 'خواندن ۱ صفحه کتاب',
-                          activateImmediately: false,
-                        );
-                        await controller.addHabitToTableA(
-                          title: 'تحرک و تندرستی',
-                          category: 'سلامتی',
-                          smallBite: '۲۰ دقیقه پیاده‌روی یا ورزش',
-                          specialBite: '۱۰ دقیقه نرمش در منزل',
-                          emergencyBite: '۳ دقیقه کشش و تنفس عمیق',
-                          activateImmediately: false,
-                        );
-                      },
-                      icon: const Icon(Icons.auto_fix_high_rounded),
-                      label: const Text('افزودن ۳ عادت پیشنهادی نمونه'),
+                      onPressed: () => handleCreateHabitFlow(context, controller),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('ساخت عادت جدید به صورت دستی'),
                     ),
                   ],
                 ),

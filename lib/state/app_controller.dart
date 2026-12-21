@@ -334,13 +334,15 @@ class AppController extends ChangeNotifier {
     required String emergencyBite,
     bool activateImmediately = true,
   }) async {
+    final normalizedEmergency =
+        emergencyBite.trim().isEmpty ? 'ندارد' : emergencyBite.trim();
     final nowIso = DateTime.now().toIso8601String();
     final id = await _db.insertHabit(Habit(
       title: title.trim(),
       category: category.trim(),
       smallBite: smallBite.trim(),
       specialBite: specialBite.trim(),
-      emergencyBite: emergencyBite.trim(),
+      emergencyBite: normalizedEmergency,
       createdAt: nowIso,
     ));
 
@@ -349,7 +351,7 @@ class AppController extends ChangeNotifier {
         habitId: id,
         smallBite: smallBite.trim(),
         specialBite: specialBite.trim(),
-        emergencyBite: emergencyBite.trim(),
+        emergencyBite: normalizedEmergency,
       );
     } else {
       await _reloadData();
@@ -672,6 +674,7 @@ class AppController extends ChangeNotifier {
       dateKey: dateKey,
       newBite: biteType,
       allLogs: logs,
+      cycle: cycle,
     );
     if (quotaError != null) {
       return (ok: false, error: quotaError, completedCycle: null);

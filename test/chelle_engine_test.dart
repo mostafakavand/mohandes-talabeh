@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:chelle_habits/data/preset_habits.dart';
 import 'package:chelle_habits/models/models.dart';
 import 'package:chelle_habits/services/chelle_engine.dart';
 import 'package:chelle_habits/services/update_service.dart';
@@ -254,6 +255,52 @@ void main() {
       expect(roundTripSettings.appPin, '1405');
       expect(roundTripSettings.isLockEnabled, isTrue);
       expect(roundTripSettings.lastBackupReminderDismissedAt, '2026-03-25');
+    });
+
+    test('includes all 24 preset course habits with valid categories and emergency rules', () {
+      expect(PresetHabitsCatalog.all.length, 24);
+      for (final preset in PresetHabitsCatalog.all) {
+        expect(AppConstants.tableACategories.contains(preset.category), isTrue);
+        expect(preset.title.trim().isNotEmpty, isTrue);
+        expect(preset.smallBite.trim().isNotEmpty, isTrue);
+        expect(preset.specialBite.trim().isNotEmpty, isTrue);
+        expect(preset.emergencyBite.trim().isNotEmpty, isTrue);
+      }
+
+      const noEmergencyCycle = ChelleCycle(
+        id: 50,
+        habitId: 5,
+        cycleNumber: 1,
+        attemptNumber: 1,
+        startDate: '2026-03-21',
+        status: CycleStatus.active,
+        smallBite: 'به همگام دروغ نگوید',
+        specialBite: 'اگر دروغ گفت راست آن را بگوید',
+        emergencyBite: 'ندارد',
+        createdAt: '2026-03-21T00:00:00Z',
+      );
+
+      expect(noEmergencyCycle.hasEmergencyBite, isFalse);
+      expect(
+        ChelleEngine.validateBiteQuota(
+          cycleId: 50,
+          dateKey: '2026-03-22',
+          newBite: BiteType.emergency,
+          allLogs: const [],
+          cycle: noEmergencyCycle,
+        ),
+        isNotNull,
+      );
+      expect(
+        ChelleEngine.validateBiteQuota(
+          cycleId: 50,
+          dateKey: '2026-03-22',
+          newBite: BiteType.special,
+          allLogs: const [],
+          cycle: noEmergencyCycle,
+        ),
+        isNull,
+      );
     });
   });
 }
