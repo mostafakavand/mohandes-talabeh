@@ -11,12 +11,16 @@ class TablesTab extends StatelessWidget {
   final AppController controller;
   final GlobalKey? headerKey;
   final GlobalKey? tableACardKey;
+  final GlobalKey? motivationCardKey;
+  final GlobalKey? tacticsCardKey;
 
   const TablesTab({
     super.key,
     required this.controller,
     this.headerKey,
     this.tableACardKey,
+    this.motivationCardKey,
+    this.tacticsCardKey,
   });
 
   @override
@@ -110,6 +114,7 @@ class TablesTab extends StatelessWidget {
             StaggeredEntrance(
               index: 2,
               child: _TableSquareCard(
+                cardKey: motivationCardKey,
                 title: 'چک لیست انگیزه',
                 subtitle: 'کارهایی برای افزایش انگیزه در هنگام افت یا خستگی',
                 badgeText: toPersianDigits('$todayMotivationCount از ۱۶ امروز'),
@@ -127,6 +132,7 @@ class TablesTab extends StatelessWidget {
             StaggeredEntrance(
               index: 3,
               child: _TableSquareCard(
+                cardKey: tacticsCardKey,
                 title: 'تاکتیک‌های شیطان',
                 subtitle: 'شناخت دلایل تکرار شکست و ثبت راهکار مقابله',
                 badgeText:

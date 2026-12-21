@@ -6,6 +6,7 @@ import '../tabs/tables_tab.dart';
 import '../tabs/today_tab.dart';
 import '../theme/app_theme.dart';
 import '../widgets/coach_mark_tour.dart';
+import '../widgets/comprehensive_guide_dialog.dart';
 import '../widgets/modals.dart';
 import '../widgets/motion.dart';
 import 'pin_lock_screen.dart';
@@ -68,16 +69,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _checkingDialogs = true;
     try {
       if (!widget.controller.settings.onboardingCompleted) {
-        setState(() {
-          _tabIndex = 0;
-          _showTour = true;
-        });
+        var startedTour = false;
+        await showComprehensiveGuideDialog(
+          context,
+          isFirstLaunch: true,
+          onStartInteractiveTour: () {
+            startedTour = true;
+            _startInteractiveTour();
+          },
+        );
+        if (!mounted) return;
+        if (!startedTour) {
+          await widget.controller.markOnboardingCompleted();
+          if (!mounted) return;
+          await _runPostTourChecks();
+        }
         return;
       }
       await _runPostTourChecks();
     } finally {
       _checkingDialogs = false;
     }
+  }
+
+  void _openComprehensiveGuide() {
+    showComprehensiveGuideDialog(
+      context,
+      isFirstLaunch: false,
+      onStartInteractiveTour: _startInteractiveTour,
+    );
   }
 
   Future<void> _runPostTourChecks() async {
@@ -211,6 +231,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                           ),
                           ScaleTap(
+                            onTap: _openComprehensiveGuide,
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: pal.surface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: pal.border),
+                              ),
+                              child: Icon(
+                                Icons.help_outline_rounded,
+                                color: pal.turquoise,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ScaleTap(
                             onTap: () {
                               final nextMode = pal.isDark ? 'light' : 'dark';
                               widget.controller.updateThemeMode(nextMode);
@@ -241,6 +278,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   context,
                                   widget.controller,
                                   onStartInteractiveTour: _startInteractiveTour,
+                                  onOpenComprehensiveGuide:
+                                      _openComprehensiveGuide,
                                 ),
                                 child: Container(
                                   padding: const EdgeInsets.all(10),
@@ -339,6 +378,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           controller: widget.controller,
           headerKey: _tourKeys.tableAHeader,
           tableACardKey: _tourKeys.tableAFab,
+          motivationCardKey: _tourKeys.motivationCard,
+          tacticsCardKey: _tourKeys.tacticsCard,
         );
       case 2:
       default:

@@ -152,10 +152,27 @@ class AppController extends ChangeNotifier {
 
   bool verifyPin(String input) => settings.appPin == input;
 
-  Future<void> setAppPin(String? pin) async {
+  bool verifyRecoveryAnswer(String input) {
+    final stored = settings.recoveryAnswer;
+    if (stored == null || stored.trim().isEmpty) return false;
+    return AppSettings.normalizeRecoveryAnswer(stored) ==
+        AppSettings.normalizeRecoveryAnswer(input);
+  }
+
+  Future<void> setAppPin(
+    String? pin, {
+    String? recoveryQuestion,
+    String? recoveryAnswer,
+  }) async {
     settings = (pin == null || pin.trim().isEmpty)
         ? settings.copyWith(clearAppPin: true)
-        : settings.copyWith(appPin: pin.trim());
+        : settings.copyWith(
+            appPin: pin.trim(),
+            recoveryQuestion: recoveryQuestion?.trim(),
+            recoveryAnswer: recoveryAnswer != null
+                ? AppSettings.normalizeRecoveryAnswer(recoveryAnswer)
+                : null,
+          );
     await _db.saveSettings(settings);
     notifyListeners();
   }

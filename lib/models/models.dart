@@ -345,6 +345,8 @@ class AppSettings {
   final int analysisIntervalDays;
   final String themeMode; // 'light', 'dark', 'system'
   final String? appPin; // 4-digit optional PIN
+  final String? recoveryQuestion;
+  final String? recoveryAnswer;
   final String? lastBackupReminderDismissedAt;
 
   const AppSettings({
@@ -356,10 +358,31 @@ class AppSettings {
     this.analysisIntervalDays = 10,
     this.themeMode = 'light',
     this.appPin,
+    this.recoveryQuestion,
+    this.recoveryAnswer,
     this.lastBackupReminderDismissedAt,
   });
 
   bool get isLockEnabled => appPin != null && appPin!.length == 4;
+
+  bool get hasRecoveryQuestion =>
+      (recoveryQuestion ?? '').trim().isNotEmpty &&
+      (recoveryAnswer ?? '').trim().isNotEmpty;
+
+  static String normalizeRecoveryAnswer(String raw) {
+    var s = raw
+        .trim()
+        .toLowerCase()
+        .replaceAll('\u064A', '\u06CC')
+        .replaceAll('\u0643', '\u06A9')
+        .replaceAll('\u200c', ' ');
+    const faDigits = '۰۱۲۳۴۵۶۷۸۹';
+    const arDigits = '٠١٢٣٤٥٦٧٨٩';
+    for (var i = 0; i < 10; i++) {
+      s = s.replaceAll(faDigits[i], '$i').replaceAll(arDigits[i], '$i');
+    }
+    return s.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
 
   AppSettings copyWith({
     bool? notificationEnabled,
@@ -371,6 +394,8 @@ class AppSettings {
     int? analysisIntervalDays,
     String? themeMode,
     String? appPin,
+    String? recoveryQuestion,
+    String? recoveryAnswer,
     bool clearAppPin = false,
     String? lastBackupReminderDismissedAt,
   }) {
@@ -385,6 +410,10 @@ class AppSettings {
           (analysisIntervalDays ?? this.analysisIntervalDays).clamp(2, 40),
       themeMode: themeMode ?? this.themeMode,
       appPin: clearAppPin ? null : (appPin ?? this.appPin),
+      recoveryQuestion:
+          clearAppPin ? null : (recoveryQuestion ?? this.recoveryQuestion),
+      recoveryAnswer:
+          clearAppPin ? null : (recoveryAnswer ?? this.recoveryAnswer),
       lastBackupReminderDismissedAt:
           lastBackupReminderDismissedAt ?? this.lastBackupReminderDismissedAt,
     );
@@ -399,6 +428,8 @@ class AppSettings {
         'analysis_interval_days': analysisIntervalDays,
         'theme_mode': themeMode,
         'app_pin': appPin,
+        'recovery_question': recoveryQuestion,
+        'recovery_answer': recoveryAnswer,
         'last_backup_reminder_dismissed_at': lastBackupReminderDismissedAt,
       };
 
@@ -412,6 +443,8 @@ class AppSettings {
             ((json['analysis_interval_days'] as int?) ?? 10).clamp(2, 40),
         themeMode: (json['theme_mode'] as String?) ?? 'light',
         appPin: json['app_pin'] as String?,
+        recoveryQuestion: json['recovery_question'] as String?,
+        recoveryAnswer: json['recovery_answer'] as String?,
         lastBackupReminderDismissedAt:
             json['last_backup_reminder_dismissed_at'] as String?,
       );

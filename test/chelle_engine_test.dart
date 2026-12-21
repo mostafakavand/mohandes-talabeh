@@ -248,12 +248,20 @@ void main() {
       const settings = AppSettings(
         themeMode: 'dark',
         appPin: '1405',
+        recoveryQuestion: 'نام شهر محل تولد شما چیست؟',
+        recoveryAnswer: 'تهران',
         lastBackupReminderDismissedAt: '2026-03-25',
       );
       final roundTripSettings = AppSettings.fromJson(settings.toJson());
       expect(roundTripSettings.themeMode, 'dark');
       expect(roundTripSettings.appPin, '1405');
       expect(roundTripSettings.isLockEnabled, isTrue);
+      expect(roundTripSettings.hasRecoveryQuestion, isTrue);
+      expect(roundTripSettings.recoveryQuestion, 'نام شهر محل تولد شما چیست؟');
+      expect(
+        AppSettings.normalizeRecoveryAnswer('  كليد ١٢ يار '),
+        'کلید 12 یار',
+      );
       expect(roundTripSettings.lastBackupReminderDismissedAt, '2026-03-25');
     });
 

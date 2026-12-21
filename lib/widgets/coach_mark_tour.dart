@@ -15,6 +15,8 @@ class TourTargetKeys {
 
   final GlobalKey tableAHeader = GlobalKey();
   final GlobalKey tableAFab = GlobalKey();
+  final GlobalKey motivationCard = GlobalKey();
+  final GlobalKey tacticsCard = GlobalKey();
 
   final GlobalKey statsOverview = GlobalKey();
   final GlobalKey statsCharts = GlobalKey();
@@ -84,9 +86,23 @@ List<CoachTourStep> buildManhajTourSteps(TourTargetKeys keys) {
     CoachTourStep(
       tabIndex: 1,
       targetKey: keys.tableAFab,
-      title: 'ورود به جدول الف و افزودن عادت',
+      title: 'جدول الف و ۲۴ عادت آماده دوره',
       description:
-          'با لمس کارت جدول الف وارد مخزن عادت‌ها می‌شوید و می‌توانید عادت‌های چله خود را تعریف یا فعال کنید.',
+          'با لمس کارت جدول الف وارد مخزن عادت‌ها می‌شوید؛ هم می‌توانید عادت جدید بسازید، هم از ۲۴ عادت آماده پی‌دی‌اف دوره یا عادت‌های شروع‌شده از گذشته انتخاب کنید.',
+    ),
+    CoachTourStep(
+      tabIndex: 1,
+      targetKey: keys.motivationCard,
+      title: 'چک لیست انگیزه',
+      description:
+          'هر زمان انگیزه‌تان کاهش یافت این فهرست ۱۶ موردی را باز کنید و اقدامات امروز را تیک بزنید؛ تیک‌ها به‌صورت روزانه در لاگ تاریخچه ذخیره می‌شوند.',
+    ),
+    CoachTourStep(
+      tabIndex: 1,
+      targetKey: keys.tacticsCard,
+      title: 'تاکتیک‌های شیطان',
+      description:
+          'هنگام تکرار شکست در یک عادت، حربه وسوسه (گام به گام، تسویف، فراموشی و...) را شناسایی کرده و راهکار عملی خودتان را اینجا ثبت کنید.',
     ),
     CoachTourStep(
       tabIndex: 1,
@@ -110,7 +126,7 @@ List<CoachTourStep> buildManhajTourSteps(TourTargetKeys keys) {
       targetKey: keys.settingsGear,
       title: 'تنظیمات، تم شب، قفل ۴ رقمی و یادآورها',
       description:
-          'از گوشه بالا می‌توانید تم شب/روشن، رمز ۴ رقمی برنامه، یادآورهای چندگانه با متن دلخواه، بازه تحلیل، بکاپ JSON و بررسی بروزرسانی گیت‌هاب را مدیریت کنید.',
+          'از گوشه بالا می‌توانید تم شب/روشن، رمز ۴ رقمی با سؤال بازیابی، یادآورهای چندگانه، بازه تحلیل، بکاپ JSON، راهنمای جامع و بروزرسانی گیت‌هاب را مدیریت کنید.',
       isCircular: true,
     ),
   ];

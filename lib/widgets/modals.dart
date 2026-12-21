@@ -15,6 +15,7 @@ Future<void> showFloatingSettingsDialog(
   BuildContext context,
   AppController controller, {
   VoidCallback? onStartInteractiveTour,
+  VoidCallback? onOpenComprehensiveGuide,
 }) {
   return showDialog<void>(
     context: context,
@@ -22,6 +23,7 @@ Future<void> showFloatingSettingsDialog(
     builder: (ctx) => _FloatingSettingsDialog(
       controller: controller,
       onStartInteractiveTour: onStartInteractiveTour,
+      onOpenComprehensiveGuide: onOpenComprehensiveGuide,
     ),
   );
 }
@@ -29,10 +31,12 @@ Future<void> showFloatingSettingsDialog(
 class _FloatingSettingsDialog extends StatefulWidget {
   final AppController controller;
   final VoidCallback? onStartInteractiveTour;
+  final VoidCallback? onOpenComprehensiveGuide;
 
   const _FloatingSettingsDialog({
     required this.controller,
     this.onStartInteractiveTour,
+    this.onOpenComprehensiveGuide,
   });
 
   @override
@@ -206,11 +210,15 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                               ),
                               Text(
                                 s.isLockEnabled
-                                    ? 'فعال (محافظت با رمز ۴ رقمی)'
+                                    ? (s.hasRecoveryQuestion
+                                        ? 'فعال (رمز ۴ رقمی + سؤال بازیابی)'
+                                        : 'فعال (بدون سؤال بازیابی — «مدیریت» را بزنید)')
                                     : 'غیرفعال (محافظت از جدول الف و یادداشت‌ها)',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: pal.textSecondary,
+                                  color: s.isLockEnabled && !s.hasRecoveryQuestion
+                                      ? AppColors.specialBite
+                                      : pal.textSecondary,
                                 ),
                               ),
                             ],
@@ -775,6 +783,18 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
 
                   const SizedBox(height: 14),
 
+                  if (widget.onOpenComprehensiveGuide != null) ...[
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        widget.onOpenComprehensiveGuide!();
+                      },
+                      icon: const Icon(Icons.menu_book_rounded, size: 19),
+                      label: const Text('راهنمای جامع بخش‌های برنامه'),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+
                   if (widget.onStartInteractiveTour != null)
                     OutlinedButton.icon(
                       onPressed: () {
@@ -782,7 +802,7 @@ class _FloatingSettingsDialogState extends State<_FloatingSettingsDialog> {
                         widget.onStartInteractiveTour!();
                       },
                       icon: const Icon(Icons.touch_app_rounded, size: 19),
-                      label: const Text('شروع راهنمای تعاملی بخش‌های برنامه'),
+                      label: const Text('شروع تور تعاملی روی بخش‌های صفحه'),
                     ),
                 ],
               ),
